@@ -11,6 +11,7 @@ import { Bar, Empty, Money, Pill } from "@/components/ui/Bits";
 import { Explain } from "@/components/ui/Explain";
 import { useAddSheet } from "@/components/shell/AppShell";
 import { GoalSheet } from "./GoalSheet";
+import { Jar } from "./Jar";
 import { TitheFundCard } from "@/components/home/TitheFundCard";
 import type { TitheStats } from "@/lib/tithe-stats";
 
@@ -114,7 +115,7 @@ export function GoalsScreen({
           action={<Button onClick={() => setEditing("new")}>Create a goal</Button>}
         />
       ) : (
-        <ul className="space-y-3">
+        <ul className="grid grid-cols-2 gap-3">
           {active.map((i) => (
             <GoalCard key={i.goal.id} item={i} monthlyNeeds={monthlyNeeds} onEdit={() => setEditing(i.goal)} onAdd={() => openNew({ type: "goal", goalId: i.goal.id })} />
           ))}
@@ -155,39 +156,32 @@ function GoalCard({ item: i, monthlyNeeds, onEdit, onAdd }: { item: GoalItem; mo
   const behind = g.deadline && i.monthlyNeeded !== null && g.monthlyPlanCents > 0 && i.monthlyNeeded > g.monthlyPlanCents * 1.1;
 
   return (
-    <li className="rounded-card bg-card p-4 shadow-card">
-      <div className="flex items-start gap-3">
-        <button type="button" onClick={onEdit} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-card-2 text-save" aria-label={`Edit ${g.name}`}>
-          <Icon name={g.icon} size={22} />
-        </button>
-        <button type="button" onClick={onEdit} className="min-w-0 flex-1 text-left">
-          <div className="flex items-baseline justify-between gap-2">
-            <h3 className="truncate text-[16px] font-semibold">{g.name}</h3>
-            <span className="num shrink-0 text-sm text-ink-2">
-              <span className="font-semibold text-ink">{fmtMoney(i.saved, { whole: true })}</span> / {fmtMoney(g.targetCents, { whole: true })}
-            </span>
-          </div>
-          <div className="mt-2">
-            <Bar value={i.saved} max={g.targetCents} tone={i.done ? "green" : "save"} />
-          </div>
-          <p className={`mt-2 text-xs ${behind ? "text-warn" : "text-ink-3"}`}>{status}</p>
-          {g.isEmergency && i.emergencyMonths !== null && (
-            <p className="mt-1 text-xs text-ink-2">
-              Covers <span className="num font-semibold">{i.emergencyMonths.toFixed(1)}</span> months of essentials
-              {monthlyNeeds > 0 && <span className="text-ink-3"> · ~{fmtMoney(monthlyNeeds, { whole: true })}/mo</span>}
-              {i.emergencyMonths >= 3 ? <Pill tone="green">3+ months</Pill> : <Pill tone="warn">aim for 3–6</Pill>}
-            </p>
-          )}
-        </button>
-      </div>
-      <div className="mt-3 flex items-center justify-between">
-        <span className="text-xs text-ink-3">
-          {i.contributedThisMonth > 0 ? `+${fmtMoney(i.contributedThisMonth, { whole: true })} this month` : g.monthlyPlanCents > 0 ? `${fmtMoney(g.monthlyPlanCents, { whole: true })} planned this month` : ""}
-        </span>
-        <Button size="sm" variant={i.done ? "secondary" : "primary"} onClick={onAdd}>
-          <Plus size={16} /> Add money
-        </Button>
-      </div>
+    <li className="flex flex-col rounded-card bg-card p-3 shadow-card">
+      <button type="button" onClick={onEdit} className="flex min-w-0 flex-1 flex-col items-center text-center" aria-label={`Edit ${g.name}`}>
+        <Jar progress={g.targetCents > 0 ? i.saved / g.targetCents : 0} done={i.done} className="h-32 w-auto" />
+        <h3 className="mt-2 flex max-w-full items-center gap-1.5 text-[15px] font-semibold">
+          <Icon name={g.icon} size={16} className="shrink-0 text-save" />
+          <span className="truncate">{g.name}</span>
+        </h3>
+        <p className="num mt-0.5 text-sm text-ink-2">
+          <span className="font-semibold text-ink">{fmtMoney(i.saved, { whole: true })}</span> / {fmtMoney(g.targetCents, { whole: true, compact: true })}
+        </p>
+        <p className={`mt-1 text-xs ${behind ? "text-warn" : "text-ink-3"}`}>{status}</p>
+        {g.isEmergency && i.emergencyMonths !== null && (
+          <p className="mt-1 text-xs text-ink-2">
+            Covers <span className="num font-semibold">{i.emergencyMonths.toFixed(1)}</span> months of essentials
+            {monthlyNeeds > 0 && <span className="text-ink-3"> · ~{fmtMoney(monthlyNeeds, { whole: true })}/mo</span>}
+          </p>
+        )}
+        {(i.contributedThisMonth > 0 || g.monthlyPlanCents > 0) && (
+          <p className="mt-1 text-xs text-ink-3">
+            {i.contributedThisMonth > 0 ? `+${fmtMoney(i.contributedThisMonth, { whole: true })} this month` : `${fmtMoney(g.monthlyPlanCents, { whole: true })} planned this month`}
+          </p>
+        )}
+      </button>
+      <Button size="sm" className="mt-3 w-full" variant={i.done ? "secondary" : "primary"} onClick={onAdd}>
+        <Plus size={16} /> Add money
+      </Button>
     </li>
   );
 }

@@ -233,3 +233,18 @@ input[type="date"] {
     break-inside: avoid;
   }
 }
+
+/* Goal jars: the level rises once when the jar appears. */
+@keyframes jar-rise {
+  from {
+    transform: translateY(var(--jar-from, 0px));
+  }
+}
+.jar-rise {
+  animation: jar-rise 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .jar-rise {
+    animation: none;
+  }
+}
