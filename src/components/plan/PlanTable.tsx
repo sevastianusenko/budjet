@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
-import { Copy, Sparkles } from "lucide-react";
+import { Copy, Sparkles, Table2 } from "lucide-react";
+import { HeroChips, HeroEyebrow, HeroShell, type HeroTone } from "@/components/insights/SectionHero";
 import { applyStarterPlan, copyLastMonth, setPlanned } from "@/actions/budgets";
 import { fmtMoney, fmtPct, parseAmountToCents } from "@/lib/money";
 import type { CategoryDetail } from "@/lib/details";
@@ -81,20 +82,27 @@ export function PlanTable(props: {
     });
   }
 
+  const heroTone: HeroTone = incomeRef <= 0 ? "need" : unassigned < 0 ? "over" : unassigned === 0 ? "green" : "need";
+
   return (
     <div className="space-y-4">
-      <section className="rounded-card bg-card p-4 shadow-card">
-        <div className="flex items-center justify-between">
-          <p className="text-[13px] font-semibold uppercase tracking-wide text-ink-3">To assign</p>
+      <HeroShell tone={heroTone} icon={Table2}>
+        <HeroEyebrow
+          tone={heroTone}
+          icon={Table2}
+          aside={
           <Explain title="To assign">
             <p>Zero-based budgeting in one line: income − planned spending − planned goal contributions. The target is $0, meaning every dollar has a job.</p>
             <p>Income is your planned monthly take-home from Settings; when that&apos;s not set, it&apos;s the income logged this month.</p>
             <p>A positive number is money with no plan (it tends to disappear). A negative number means your plans promise more than you earn.</p>
           </Explain>
-        </div>
+          }
+        >
+          To assign
+        </HeroEyebrow>
         {incomeRef > 0 ? (
           <>
-            <p className={`display mt-1 text-4xl font-semibold tracking-tight ${unassigned < 0 ? "text-over" : unassigned === 0 ? "text-green-text" : "text-ink"}`}>
+            <p className={`display mt-2 text-4xl font-semibold tracking-tight ${unassigned < 0 ? "text-over" : unassigned === 0 ? "text-green-text" : "text-ink"}`}>
               <Money cents={unassigned} whole plain />
             </p>
             <p className="mt-1 text-sm text-ink-2">
@@ -104,6 +112,14 @@ export function PlanTable(props: {
                   ? `${fmtMoney(incomeRef, { whole: true })} income − ${fmtMoney(plannedTotal, { whole: true })} planned − ${fmtMoney(goalsPlanned, { whole: true })} to goals`
                   : `Plans exceed ${fmtMoney(incomeRef, { whole: true })} income. Trim a category or a goal.`}
             </p>
+            <HeroChips
+              chips={[
+                { label: "Income", value: fmtMoney(incomeRef, { whole: true }) },
+                { label: "Planned", value: fmtMoney(plannedTotal, { whole: true }) },
+                ...(goalsPlanned > 0 ? [{ label: "To funds", value: fmtMoney(goalsPlanned, { whole: true }) }] : []),
+                ...(props.plannedTithe > 0 ? [{ label: "Tithe", value: fmtMoney(props.plannedTithe, { whole: true }) }] : []),
+              ]}
+            />
           </>
         ) : (
           <p className="mt-1 text-sm text-ink-2">
@@ -136,7 +152,7 @@ export function PlanTable(props: {
             </Button>
           </div>
         )}
-      </section>
+      </HeroShell>
 
       {GROUPS.map((g) => {
         // The import parking spot (Uncategorized) only shows while something is parked in it.

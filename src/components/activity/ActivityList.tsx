@@ -1,7 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Search } from "lucide-react";
+import { ReceiptText, Search } from "lucide-react";
+import { addDays } from "@/lib/dates";
+import { SectionHero } from "@/components/insights/SectionHero";
 import type { Transaction } from "@/db/schema";
 import { dateLabel } from "@/lib/dates";
 import { fmtMoney } from "@/lib/money";
@@ -67,6 +69,38 @@ export function ActivityList({
     return [...map.entries()].sort((a, b) => b[0].localeCompare(a[0]));
   }, [visible]);
 
+  // The hero: today's spending while the month is running, the month's total afterwards.
+  const hero = useMemo(() => {
+    const spent = (list: Transaction[]) => list.filter((t) => t.type === "expense").reduce((a, t) => a + t.amountCents, 0);
+    const whole = (c: number) => fmtMoney(c, { whole: true });
+    const byDay = new Map<string, number>();
+    for (const t of txs) if (t.type === "expense") byDay.set(t.date, (byDay.get(t.date) ?? 0) + t.amountCents);
+    const biggest = [...byDay.entries()].sort((a, b) => b[1] - a[1])[0];
+    if (isCurrentMonth) {
+      const todays = txs.filter((t) => t.date === today);
+      const weekStart = addDays(today, -6);
+      return {
+        eyebrow: "Spent today",
+        headline: whole(spent(todays)),
+        text: todays.length === 0 ? "Nothing logged today yet." : `${todays.length} entr${todays.length === 1 ? "y" : "ies"} today.`,
+        chips: [
+          { label: "Yesterday", value: whole(byDay.get(addDays(today, -1)) ?? 0) },
+          { label: "Last 7 days", value: whole(spent(txs.filter((t) => t.date >= weekStart && t.date <= today))) },
+          { label: "Entries this month", value: String(txs.length) },
+        ],
+      };
+    }
+    return {
+      eyebrow: `Spent in ${monthName}`,
+      headline: whole(spent(txs)),
+      text: `${txs.length} entr${txs.length === 1 ? "y" : "ies"} logged.`,
+      chips: [
+        ...(biggest ? [{ label: "Biggest day", value: `${dateLabel(biggest[0], today)} ${whole(biggest[1])}` }] : []),
+        ...(byDay.size ? [{ label: "Days with spending", value: String(byDay.size) }] : []),
+      ],
+    };
+  }, [txs, today, isCurrentMonth, monthName]);
+
   const filters: { id: Filter; label: string }[] = [
     { id: "all", label: "All" },
     { id: "expense", label: "Spent" },
@@ -76,6 +110,7 @@ export function ActivityList({
 
   return (
     <div className="space-y-4">
+      <SectionHero tone="green" icon={ReceiptText} eyebrow={hero.eyebrow} headline={hero.headline} text={hero.text} chips={hero.chips} />
       <FlowBars txs={txs} categories={categories} goals={goals} monthName={monthName} />
 
       <div className="space-y-2">
