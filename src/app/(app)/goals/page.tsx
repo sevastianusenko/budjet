@@ -6,7 +6,7 @@ import { titheStats } from "@/lib/tithe-stats";
 import { titheDefaults, titheLabeler } from "@/lib/tithe-ui";
 import { GoalsScreen } from "@/components/goals/GoalsScreen";
 
-export const metadata = { title: "Goals" };
+export const metadata = { title: "Funds" };
 
 export default async function GoalsPage() {
   const viewer = await requireViewer();

@@ -37,7 +37,7 @@ export function SetAsideRules({ goals, rules, incomeCategories, tithePct }: { go
   return (
     <div className="space-y-3">
       <p className="px-1 text-sm text-ink-2">
-        When you add income, Hearth offers to put a percent into these goals. You can untick one for a single income. Existing entries are not changed.
+        When you add income, Hearth offers to put a percent into these funds. You can untick one for a single income. Existing entries are not changed.
       </p>
       {(live.length > 0 || tithePct > 0) && (
         <ul className="divide-y divide-line rounded-card bg-card shadow-card">
@@ -75,11 +75,11 @@ export function SetAsideRules({ goals, rules, incomeCategories, tithePct }: { go
       {total > 100 && <p className="px-1 text-xs text-warn">These add up to {total}% of an income, which is more than the income itself.</p>}
       {goals.length === 0 ? (
         <p className="px-1 text-sm text-ink-3">
-          No goals yet. <Link href="/goals" className="font-medium text-green-text">Create one on the Goals tab</Link>, then come back to set a percent.
+          No funds yet. <Link href="/goals" className="font-medium text-green-text">Create one on the Funds tab</Link>, then come back to set a percent.
         </p>
       ) : (
         <Button variant="secondary" className="w-full" disabled={free.length === 0} onClick={() => setEditing("new")}>
-          <Plus size={18} /> {free.length === 0 ? "Every goal has a rule" : "Add a set-aside"}
+          <Plus size={18} /> {free.length === 0 ? "Every fund has a rule" : "Add a set-aside"}
         </Button>
       )}
       {editing !== null && <RuleSheet onClose={() => setEditing(null)} rule={editing === "new" ? null : editing} goals={editing === "new" ? free : goals.filter((g) => g.id === editing.goalId)} incomeCategories={incomeCategories} />}
@@ -139,7 +139,7 @@ function RuleSheet({ onClose, rule, goals, incomeCategories }: { onClose: () => 
       }
     >
       <div className="space-y-4 pb-2 pt-1">
-        <Field label="Goal">
+        <Field label="Fund">
           <Select value={goalId} onChange={(e) => setGoalId(e.target.value)} disabled={Boolean(rule)}>
             {goals.map((g) => (
               <option key={g.id} value={g.id}>

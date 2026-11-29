@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { Check, ChevronDown, Delete, ReceiptText } from "lucide-react";
+import { Check, ChevronDown, Delete, PiggyBank, ReceiptText, X } from "lucide-react";
 import { Sheet } from "@/components/ui/Sheet";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { MemberDot } from "@/components/ui/Bits";
-import { ErrorText, Toggle, inputClass } from "@/components/ui/Field";
+import { ErrorText, inputClass } from "@/components/ui/Field";
 import { useToast } from "@/components/ui/Toast";
 import { addTransaction, deleteTransaction, restoreTransaction, updateTransaction } from "@/actions/transactions";
 import { getIncomeSetAsides } from "@/actions/set-asides";
@@ -27,6 +27,8 @@ export interface SheetDefaults {
   date?: string;
   /** Pre-select "paid from the Tithe fund". */
   fromFund?: boolean;
+  /** Open as "spent from this fund". */
+  fundId?: string;
 }
 
 export interface EditableTx {
@@ -79,7 +81,7 @@ function EntryForm({ onClose, me, members, categories, subcategories, goals, rul
   const toast = useToast();
   const [pending, start] = useTransition();
   // A giving entry paid out of the Tithe fund is stored as a fund withdrawal with a category; edit it as an expense.
-  const editIsFundGiving = Boolean(edit && titheFund && edit.type === "goal" && edit.goalId === titheFund.id && edit.amountCents < 0 && edit.categoryId);
+  const editIsFundGiving = Boolean(edit && edit.type === "goal" && edit.goalId && edit.amountCents < 0 && edit.categoryId);
   const [type, setType] = useState<EntryType>(editIsFundGiving ? "expense" : edit?.type ?? defaults?.type ?? "expense");
   const [amount, setAmount] = useState(edit ? centsToInput(Math.abs(edit.amountCents)) : "");
   const [withdraw, setWithdraw] = useState(edit ? edit.type === "goal" && edit.amountCents < 0 && !editIsFundGiving : false);
@@ -91,12 +93,18 @@ function EntryForm({ onClose, me, members, categories, subcategories, goals, rul
   const [paidBy, setPaidBy] = useState(edit?.userId ?? me.id);
   const [error, setError] = useState<string | null>(null);
   const [showNote, setShowNote] = useState(Boolean(edit?.note));
-  const [fromFund, setFromFund] = useState<boolean>(() => {
-    if (!titheFund) return false;
-    if (edit) return editIsFundGiving;
-    if (defaults?.fromFund !== undefined) return defaults.fromFund;
-    return categories.find((c) => c.id === defaults?.categoryId)?.name === "Tithe";
+  // The fund this expense is paid from, or null when it is paid from the family's own money.
+  const [fundId, setFundId] = useState<string | null>(() => {
+    if (edit) return editIsFundGiving ? edit.goalId : null;
+    if (defaults?.fundId) return defaults.fundId;
+    if (!titheFund) return null;
+    if (defaults?.fromFund !== undefined) return defaults.fromFund ? titheFund.id : null;
+    return categories.find((c) => c.id === defaults?.categoryId)?.name === "Tithe" ? titheFund.id : null;
   });
+  const [fundPicker, setFundPicker] = useState(false);
+  const funds = goals.filter((g) => !g.archived || g.id === fundId);
+  const fund = funds.find((g) => g.id === fundId) ?? null;
+  const fromFund = fund !== null;
 
   // Goals the member switched off for this income. When editing, the current choice is loaded from the server.
   const [off, setOff] = useState<Set<string>>(new Set());
@@ -163,7 +171,7 @@ function EntryForm({ onClose, me, members, categories, subcategories, goals, rul
     } else {
       setCategoryId(null);
       setSubcategoryId(null);
-      setFromFund(false);
+      setFundId(null);
       setPicker("category");
     }
   }
@@ -172,7 +180,11 @@ function EntryForm({ onClose, me, members, categories, subcategories, goals, rul
     setCategoryId(id);
     setSubcategoryId(null);
     setError(null);
-    if (titheFund && type === "expense" && !edit) setFromFund(categories.find((c) => c.id === id)?.name === "Tithe");
+    if (titheFund && type === "expense" && !edit) {
+      const isTithe = categories.find((c) => c.id === id)?.name === "Tithe";
+      if (isTithe) setFundId(titheFund.id);
+      else if (fundId === titheFund.id) setFundId(null);
+    }
     setPicker(subsFor(id).some((s) => !s.archived) ? "sub" : null);
   }
 
@@ -196,12 +208,12 @@ function EntryForm({ onClose, me, members, categories, subcategories, goals, rul
     }
     if (type === "goal" && !goalId) {
       setPicker("category");
-      return setError("Pick a goal.");
+      return setError("Pick a fund.");
     }
     if (!cents) return setError("Enter an amount.");
-    const giving = type === "expense" && fromFund && titheFund;
+    const giving = type === "expense" && fund;
     const payload = giving
-      ? { type: "goal" as const, amountCents: -cents, date, categoryId, subcategoryId, goalId: titheFund.id, note, userId: paidBy }
+      ? { type: "goal" as const, amountCents: -cents, date, categoryId, subcategoryId, goalId: fund.id, note, userId: paidBy }
       : {
           type,
           amountCents: type === "goal" && withdraw ? -cents : cents,
@@ -219,13 +231,13 @@ function EntryForm({ onClose, me, members, categories, subcategories, goals, rul
       if (!res.ok) return setError(res.error);
       onClose();
       const label = giving
-        ? "Given from the Tithe fund"
+        ? `Spent from ${fund.name}`
         : type === "income"
           ? "Income added"
           : type === "goal"
             ? withdraw
               ? "Withdrawal saved"
-              : "Saved to goal"
+              : "Saved to fund"
             : "Expense added";
       const extra = !edit && type === "income" && res.setAside ? ` · ${fmtMoney(res.setAside, { whole: true })} set aside` : "";
       toast({
@@ -258,20 +270,19 @@ function EntryForm({ onClose, me, members, categories, subcategories, goals, rul
   const typeTabs: { id: EntryType; label: string }[] = [
     { id: "expense", label: "Expense" },
     { id: "income", label: "Income" },
-    { id: "goal", label: "To goal" },
+    { id: "goal", label: "To fund" },
   ];
 
   const amountColor = type === "income" ? "text-green-text" : type === "goal" ? "text-save" : "text-ink";
   const chosenIcon = type === "goal" ? selectedGoal?.icon : selectedCat?.icon;
   const chosenLabel =
     type === "goal"
-      ? selectedGoal?.name ?? "Choose a goal"
+      ? selectedGoal?.name ?? "Choose a fund"
       : selectedCat
         ? selectedSub
           ? `${selectedCat.name} · ${selectedSub.name}`
           : selectedCat.name
         : "Choose a category";
-  const fundShort = titheFund ? titheFund.balance - (edit && editIsFundGiving ? 0 : 0) : 0;
 
   return (
     <Sheet
@@ -287,7 +298,7 @@ function EntryForm({ onClose, me, members, categories, subcategories, goals, rul
             )}
             <Button className="flex-1" size="lg" onClick={submit} disabled={pending}>
               <Check size={20} />
-              {edit ? "Save changes" : type === "expense" && fromFund && titheFund ? "Give from fund" : type === "goal" ? (withdraw ? "Withdraw" : "Add to goal") : "Save"}
+              {edit ? "Save changes" : type === "expense" && fromFund ? "Spend from fund" : type === "goal" ? (withdraw ? "Withdraw" : "Add to fund") : "Save"}
             </Button>
           </div>
         )
@@ -314,7 +325,7 @@ function EntryForm({ onClose, me, members, categories, subcategories, goals, rul
         {picker === "category" ? (
           <div className="pb-2 pt-4">
             <p className="mb-3 px-1 text-[13px] font-semibold uppercase tracking-wide text-ink-3">
-              {type === "goal" ? "Which goal?" : type === "income" ? "What kind of income?" : "What was it for?"}
+              {type === "goal" ? "Which fund?" : type === "income" ? "What kind of income?" : "What was it for?"}
             </p>
             {type === "goal" ? (
               activeGoals.length === 0 ? (
@@ -495,18 +506,64 @@ function EntryForm({ onClose, me, members, categories, subcategories, goals, rul
               </div>
             )}
 
-            {type === "expense" && titheFund && (
-              <div className="mt-2 rounded-2xl border border-line px-4">
-                <Toggle
-                  checked={fromFund}
-                  onChange={setFromFund}
-                  label="Paid from the Tithe fund"
-                  description={
-                    fromFund
-                      ? `Fund has ${fmtMoney(fundShort, { whole: true })}. This won't count as new spending.`
-                      : "Off = paid from our own money (counts as spending)."
-                  }
-                />
+            {type === "expense" && funds.length > 0 && (
+              <div className="mt-2">
+                {fund ? (
+                  <div className="flex items-center gap-3 rounded-2xl border border-save/50 bg-card-2/50 px-3 py-2">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-card text-save">
+                      <Icon name={fund.icon} size={18} />
+                    </span>
+                    <button type="button" onClick={() => setFundPicker((o) => !o)} className="min-w-0 flex-1 text-left" aria-expanded={fundPicker}>
+                      <span className="block truncate text-sm font-medium">From {fund.name}</span>
+                      <span className={`block text-xs ${cents > fund.balance ? "text-warn" : "text-ink-3"}`}>
+                        {cents > fund.balance ? `The fund has only ${fmtMoney(fund.balance, { whole: true })}.` : `Fund has ${fmtMoney(fund.balance, { whole: true })}. This won't count as new spending.`}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFundId(null);
+                        setFundPicker(false);
+                      }}
+                      aria-label="Pay from our own money instead"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-ink-3 hover:bg-card-2 hover:text-ink"
+                    >
+                      <X size={18} />
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setFundPicker((o) => !o)}
+                    aria-expanded={fundPicker}
+                    className="flex h-11 w-full items-center justify-center gap-2 rounded-2xl border border-line text-sm font-medium text-ink-2 hover:border-line-strong hover:text-ink"
+                  >
+                    <PiggyBank size={18} /> Spend from a fund
+                  </button>
+                )}
+                {fundPicker && (
+                  <ul className="mt-2 divide-y divide-line rounded-2xl border border-line" role="listbox" aria-label="Which fund?">
+                    {funds.map((g) => (
+                      <li key={g.id}>
+                        <button
+                          type="button"
+                          role="option"
+                          aria-selected={g.id === fundId}
+                          onClick={() => {
+                            setFundId(g.id);
+                            setFundPicker(false);
+                          }}
+                          className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-card-2/60"
+                        >
+                          <Icon name={g.icon} size={18} className="shrink-0 text-save" />
+                          <span className="min-w-0 flex-1 truncate text-sm font-medium">{g.name}</span>
+                          <span className="num text-sm text-ink-2">{fmtMoney(g.balance, { whole: true })}</span>
+                          {g.id === fundId && <Check size={16} className="shrink-0 text-green-text" />}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             )}
 

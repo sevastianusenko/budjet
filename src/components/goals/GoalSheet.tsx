@@ -57,7 +57,7 @@ function GoalForm({ onClose, goal, today, monthlyNeeds }: FormProps) {
       });
       if (!res.ok) return setError(res.error);
       onClose();
-      toast({ message: goal ? "Goal updated" : "Goal created" });
+      toast({ message: goal ? "Fund updated" : "Fund created" });
     });
   }
 
@@ -65,7 +65,7 @@ function GoalForm({ onClose, goal, today, monthlyNeeds }: FormProps) {
     <Sheet
       open
       onClose={onClose}
-      title={isTithe ? "Tithe fund" : goal ? "Edit goal" : "New goal"}
+      title={isTithe ? "Tithe fund" : goal ? "Edit fund" : "New fund"}
       footer={
         <div className="flex gap-2">
           {goal && !isTithe && (
@@ -78,7 +78,7 @@ function GoalForm({ onClose, goal, today, monthlyNeeds }: FormProps) {
                   const res = await deleteGoal(goal.id);
                   if (!res.ok) return setError(res.error);
                   onClose();
-                  toast({ message: "Goal and its entries deleted" });
+                  toast({ message: "Fund and its entries deleted" });
                 });
               }}
             >
@@ -86,7 +86,7 @@ function GoalForm({ onClose, goal, today, monthlyNeeds }: FormProps) {
             </Button>
           )}
           <Button className="flex-1" size="lg" onClick={submit} disabled={pending}>
-            {goal ? "Save changes" : "Create goal"}
+            {goal ? "Save changes" : "Create fund"}
           </Button>
         </div>
       }
@@ -167,11 +167,11 @@ function GoalForm({ onClose, goal, today, monthlyNeeds }: FormProps) {
                 const res = await setGoalArchived(goal.id, !goal.archived);
                 if (!res.ok) return setError(res.error);
                 onClose();
-                toast({ message: goal.archived ? "Goal restored" : "Goal archived" });
+                toast({ message: goal.archived ? "Fund restored" : "Fund archived" });
               })
             }
           >
-            {goal.archived ? "Restore this goal" : "Archive this goal (keeps history)"}
+            {goal.archived ? "Restore this fund" : "Archive this fund (keeps history)"}
           </button>
         )}
         <ErrorText>{error}</ErrorText>

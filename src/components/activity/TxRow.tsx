@@ -38,10 +38,11 @@ export function TxRow({
   const cat = tx.categoryId ? categories.find((c) => c.id === tx.categoryId) : undefined;
   const sub = tx.subcategoryId ? subcategories.find((s) => s.id === tx.subcategoryId) : undefined;
   const goal = tx.goalId ? goals.find((g) => g.id === tx.goalId) : undefined;
-  const fundGiving = tx.type === "goal" && goal?.isTithe && tx.amountCents < 0;
+  // Money spent out of a fund: a withdrawal that carries the category it was spent on.
+  const fundGiving = tx.type === "goal" && tx.amountCents < 0 && Boolean(goal?.isTithe || tx.categoryId);
   const setAside = tx.type === "goal" && goal?.isTithe && tx.amountCents > 0;
 
-  const title = fundGiving ? cat?.name ?? "Giving" : tx.type === "goal" ? goal?.name ?? "Goal" : cat?.name ?? "Uncategorized";
+  const title = fundGiving ? cat?.name ?? "Giving" : tx.type === "goal" ? goal?.name ?? "Fund" : cat?.name ?? "Uncategorized";
   const icon = fundGiving ? cat?.icon ?? "Church" : tx.type === "goal" ? goal?.icon ?? "PiggyBank" : cat?.icon ?? "Tag";
   const amountCls =
     tx.type === "income"
@@ -57,7 +58,7 @@ export function TxRow({
           : "text-ink";
   const meta = [
     showDate ? dateLabel(tx.date, today) : null,
-    fundGiving ? "from Tithe fund" : setAside ? "set aside" : null,
+    fundGiving ? `from ${goal?.isTithe ? "Tithe fund" : (goal?.name ?? "a fund")}` : setAside ? "set aside" : null,
     items.length > 0 ? `${items.length} item${items.length === 1 ? "" : "s"}` : null,
     tx.note || null,
   ]

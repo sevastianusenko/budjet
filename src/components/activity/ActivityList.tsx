@@ -71,7 +71,7 @@ export function ActivityList({
     { id: "all", label: "All" },
     { id: "expense", label: "Spent" },
     { id: "income", label: "Income" },
-    { id: "goal", label: "Goals" },
+    { id: "goal", label: "Funds" },
   ];
 
   return (

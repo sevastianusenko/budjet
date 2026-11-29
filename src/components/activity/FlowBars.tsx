@@ -14,7 +14,7 @@ type Flow = "income" | "expense" | "goal";
 const FLOWS: { id: Flow; label: string; center: string; title: string; bar: string; text: string }[] = [
   { id: "income", label: "In", center: "Income", title: "Income by source", bar: "bg-green", text: "text-green-text" },
   { id: "expense", label: "Out", center: "Spent", title: "Spending by category", bar: "bg-ink", text: "text-ink" },
-  { id: "goal", label: "Saved", center: "Saved", title: "Set aside by goal", bar: "bg-save", text: "text-save" },
+  { id: "goal", label: "Saved", center: "Saved", title: "Set aside by fund", bar: "bg-save", text: "text-save" },
 ];
 
 /** Biggest first, at most `max` slices; the tail becomes "Everything else". */
@@ -57,7 +57,7 @@ export function FlowBars({
       const isGoal = t.type === "goal";
       const id = (isGoal ? t.goalId : t.categoryId) ?? "none";
       const cat = isGoal ? undefined : categories.find((c) => c.id === id);
-      const name = isGoal ? (goals.find((g) => g.id === id)?.name ?? "Goal") : (cat?.name ?? "Uncategorized");
+      const name = isGoal ? (goals.find((g) => g.id === id)?.name ?? "Fund") : (cat?.name ?? "Uncategorized");
       const group: Group | "other" = isGoal ? "savings" : t.type === "income" ? "income" : (cat?.group ?? "other");
       const row = sums[t.type].get(id) ?? { name, group, value: 0 };
       row.value += t.amountCents;

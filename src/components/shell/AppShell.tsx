@@ -36,6 +36,8 @@ export interface ShellGoal {
   icon: string;
   archived: boolean;
   isTithe: boolean;
+  /** Money in the fund right now, in cents. */
+  balance: number;
 }
 export interface ShellRule {
   goalId: string;
@@ -60,7 +62,7 @@ export const useAddSheet = () => useContext(AddSheetContext);
 const TABS = [
   { href: "/activity", label: "Activity", icon: List },
   { href: "/plan", label: "Plan", icon: Table2 },
-  { href: "/goals", label: "Goals", icon: PiggyBank },
+  { href: "/goals", label: "Funds", icon: PiggyBank },
   { href: "/insights", label: "Insights", icon: ChartNoAxesColumn },
 ];
 

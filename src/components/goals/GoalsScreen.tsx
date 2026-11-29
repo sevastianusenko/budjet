@@ -60,17 +60,17 @@ export function GoalsScreen({
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between pt-2">
-        <h1 className="display text-2xl font-semibold tracking-tight">Goals</h1>
+        <h1 className="display text-2xl font-semibold tracking-tight">Funds</h1>
         <Button size="sm" variant="secondary" onClick={() => setEditing("new")}>
-          <Plus size={16} /> New goal
+          <Plus size={16} /> New fund
         </Button>
       </div>
 
       <section className="rounded-card bg-card p-5 shadow-card">
         <div className="flex items-center justify-between">
-          <p className="text-[13px] font-semibold uppercase tracking-wide text-ink-3">Saved toward goals</p>
-          <Explain title="Goals">
-            <p>Saved = starting amount + every &quot;To goal&quot; entry (withdrawals subtract). Progress is saved ÷ target.</p>
+          <p className="text-[13px] font-semibold uppercase tracking-wide text-ink-3">In your funds</p>
+          <Explain title="Funds">
+            <p>Saved = starting amount + every &quot;To fund&quot; entry and automatic set-aside, minus what was withdrawn or spent from the fund. Progress is saved ÷ target.</p>
             <p>&quot;Needs per month&quot; divides what&apos;s left by the months until the deadline. ETA uses your average contribution over the last few months, or the monthly plan if you&apos;re just starting.</p>
             <p>The Emergency Fund shows how many months of essential (needs) spending it covers, based on your 3-month average.</p>
           </Explain>
@@ -110,14 +110,14 @@ export function GoalsScreen({
 
       {active.length === 0 ? (
         <Empty
-          title="No goals yet"
+          title="No funds yet"
           body="Start with an emergency fund: three months of essential spending is the cushion most planners recommend."
-          action={<Button onClick={() => setEditing("new")}>Create a goal</Button>}
+          action={<Button onClick={() => setEditing("new")}>Create a fund</Button>}
         />
       ) : (
         <ul className="grid grid-cols-2 gap-3">
           {active.map((i) => (
-            <GoalCard key={i.goal.id} item={i} monthlyNeeds={monthlyNeeds} onEdit={() => setEditing(i.goal)} onAdd={() => openNew({ type: "goal", goalId: i.goal.id })} />
+            <GoalCard key={i.goal.id} item={i} monthlyNeeds={monthlyNeeds} onEdit={() => setEditing(i.goal)} onAdd={() => openNew({ type: "goal", goalId: i.goal.id })} onSpend={() => openNew({ type: "expense", fundId: i.goal.id })} />
           ))}
         </ul>
       )}
@@ -144,7 +144,7 @@ export function GoalsScreen({
   );
 }
 
-function GoalCard({ item: i, monthlyNeeds, onEdit, onAdd }: { item: GoalItem; monthlyNeeds: number; onEdit: () => void; onAdd: () => void }) {
+function GoalCard({ item: i, monthlyNeeds, onEdit, onAdd, onSpend }: { item: GoalItem; monthlyNeeds: number; onEdit: () => void; onAdd: () => void; onSpend: () => void }) {
   const g = i.goal;
   let status: string;
   if (i.done) status = "Funded";
@@ -179,9 +179,14 @@ function GoalCard({ item: i, monthlyNeeds, onEdit, onAdd }: { item: GoalItem; mo
           </p>
         )}
       </button>
-      <Button size="sm" className="mt-3 w-full" variant={i.done ? "secondary" : "primary"} onClick={onAdd}>
-        <Plus size={16} /> Add money
-      </Button>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <Button size="sm" className="px-0" variant={i.done ? "secondary" : "primary"} onClick={onAdd}>
+          <Plus size={16} /> Add
+        </Button>
+        <Button size="sm" className="px-0" variant="outline" disabled={i.saved <= 0} onClick={onSpend}>
+          Spend
+        </Button>
+      </div>
     </li>
   );
 }
