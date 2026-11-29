@@ -41,6 +41,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         uses: subUses.get(s.id) ?? 0,
       }))}
       goals={data.goals.map((g) => ({ id: g.id, name: g.name, icon: g.icon, archived: g.archived, isTithe: g.isTithe }))}
+      rules={data.setAsideRules.map((r) => ({ goalId: r.goalId, pct: r.pct, categoryIds: r.categoryIds }))}
       titheFund={titheFund}
       tithePct={viewer.household.tithePct}
       today={viewer.today}

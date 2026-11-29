@@ -142,6 +142,28 @@ export const goals = pgTable(
   (t) => [index("goals_household_idx").on(t.householdId)],
 );
 
+/**
+ * "Put N% of income into this goal." Offered as a checkbox when adding income; the
+ * Tithe fund keeps its own household-wide percent. One rule per goal.
+ */
+export const setAsideRules = pgTable(
+  "set_aside_rules",
+  {
+    id: id(),
+    householdId: text("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    goalId: text("goal_id")
+      .notNull()
+      .references(() => goals.id, { onDelete: "cascade" }),
+    pct: integer("pct").notNull(),
+    /** Income categories the rule applies to; empty means every income. */
+    categoryIds: text("category_ids").array().notNull().default([]),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("set_aside_rules_goal_idx").on(t.goalId), index("set_aside_rules_household_idx").on(t.householdId)],
+);
+
 export const recurring = pgTable(
   "recurring",
   {
@@ -251,5 +273,6 @@ export type Category = typeof categories.$inferSelect;
 export type Subcategory = typeof subcategories.$inferSelect;
 export type Budget = typeof budgets.$inferSelect;
 export type Goal = typeof goals.$inferSelect;
+export type SetAsideRule = typeof setAsideRules.$inferSelect;
 export type Recurring = typeof recurring.$inferSelect;
 export type Transaction = typeof transactions.$inferSelect;

@@ -7,7 +7,7 @@ import { getDb, schema } from "@/db";
 import { requireViewerForAction } from "@/lib/auth";
 import { isValidISODate } from "@/lib/dates";
 import { errorMessage, ownedCategory, ownedMember, ownedSubcategory } from "@/lib/guards";
-import { syncTitheSetAside } from "@/lib/tithe";
+import { syncSetAsides } from "@/lib/tithe";
 
 const rowSchema = z.object({
   date: z.string().refine(isValidISODate),
@@ -96,7 +96,7 @@ export async function importHistory(raw: unknown): Promise<CsvImportResult> {
       const chunk = toInsert.slice(i, i + 200);
       const inserted = await db.insert(schema.transactions).values(chunk).returning();
       if (tithe && household.tithePct > 0) {
-        for (const row of inserted) if (row.type === "income") await syncTitheSetAside(household, row, cats.get(row.categoryId ?? "")?.name);
+        for (const row of inserted) if (row.type === "income") await syncSetAsides(household, row, cats.get(row.categoryId ?? "")?.name, []);
       }
     }
     const uncId = [...cats.values()].find((c) => c.name === "Uncategorized")?.id;

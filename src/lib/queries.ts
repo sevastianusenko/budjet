@@ -17,6 +17,8 @@ export interface HouseholdData {
   /** Imported receipts in the window and the item detail of the loaded entries. */
   receipts: schema.Receipt[];
   receiptItems: schema.ReceiptItem[];
+  /** "Put N% of income into this goal" rules. */
+  setAsideRules: schema.SetAsideRule[];
   historyStart: ISODate;
 }
 
@@ -29,7 +31,7 @@ const HISTORY_MONTHS = 24;
 export const loadHousehold = cache(async (householdId: string, today: ISODate): Promise<HouseholdData> => {
   const db = await getDb();
   const historyStart: ISODate = `${addMonths(monthOf(today), -HISTORY_MONTHS)}-01`;
-  const [members, categories, subcategories, budgets, goals, recurring, txs, receipts] = await Promise.all([
+  const [members, categories, subcategories, budgets, goals, recurring, txs, receipts, setAsideRules] = await Promise.all([
     db.query.users.findMany({ where: eq(schema.users.householdId, householdId), orderBy: asc(schema.users.createdAt) }),
     db.query.categories.findMany({
       where: eq(schema.categories.householdId, householdId),
@@ -56,6 +58,7 @@ export const loadHousehold = cache(async (householdId: string, today: ISODate): 
       where: and(eq(schema.receipts.householdId, householdId), gte(schema.receipts.date, historyStart)),
       orderBy: [desc(schema.receipts.date), desc(schema.receipts.createdAt)],
     }),
+    db.query.setAsideRules.findMany({ where: eq(schema.setAsideRules.householdId, householdId) }),
   ]);
   const withReceipt = txs.filter((t) => t.receiptId).map((t) => t.id);
   const receiptItems: schema.ReceiptItem[] = [];
@@ -72,6 +75,7 @@ export const loadHousehold = cache(async (householdId: string, today: ISODate): 
     txs,
     receipts,
     receiptItems,
+    setAsideRules,
     historyStart,
   };
 });

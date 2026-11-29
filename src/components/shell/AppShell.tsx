@@ -37,6 +37,12 @@ export interface ShellGoal {
   archived: boolean;
   isTithe: boolean;
 }
+export interface ShellRule {
+  goalId: string;
+  pct: number;
+  /** Income categories it applies to; empty = every income. */
+  categoryIds: string[];
+}
 export interface ShellTitheFund {
   id: string;
   /** Current fund balance in cents. */
@@ -65,6 +71,7 @@ export function AppShell({
   categories,
   subcategories,
   goals,
+  rules,
   titheFund,
   tithePct,
   today,
@@ -75,6 +82,7 @@ export function AppShell({
   categories: ShellCategory[];
   subcategories: ShellSubcategory[];
   goals: ShellGoal[];
+  rules: ShellRule[];
   titheFund: ShellTitheFund | null;
   tithePct: number;
   today: string;
@@ -139,6 +147,7 @@ export function AppShell({
           categories={categories}
           subcategories={subcategories}
           goals={goals}
+          rules={rules}
           titheFund={titheFund}
           tithePct={tithePct}
           today={today}

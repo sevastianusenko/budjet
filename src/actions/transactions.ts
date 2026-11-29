@@ -7,7 +7,7 @@ import { getDb, schema } from "@/db";
 import { requireViewerForAction } from "@/lib/auth";
 import { isValidISODate } from "@/lib/dates";
 import { errorMessage, ownedCategory, ownedGoal, ownedMember, ownedSubcategory, ownedTransaction } from "@/lib/guards";
-import { deleteChildren, syncTitheSetAside } from "@/lib/tithe";
+import { deleteChildren, syncSetAsides } from "@/lib/tithe";
 
 export type TxInput = z.infer<typeof txSchema>;
 
@@ -21,6 +21,8 @@ const txSchema = z.object({
   note: z.string().trim().max(200, "Keep notes under 200 characters.").default(""),
   /** Who paid. Defaults to the signed-in member. */
   userId: z.string().optional(),
+  /** Income only: the goals (with a set-aside rule) the member left ticked. Omitted = keep the default. */
+  setAsideGoalIds: z.array(z.string()).optional(),
 });
 
 export type TxResult = { ok: true; id: string; setAside?: number } | { ok: false; error: string };
@@ -86,9 +88,9 @@ export async function addTransaction(raw: unknown): Promise<TxResult> {
       })
       .returning();
     let setAside: number | undefined;
-    if (row.type === "income" && household.tithePct > 0) {
-      const id = await syncTitheSetAside(household, row, input.categoryName);
-      if (id) setAside = Math.round((row.amountCents * household.tithePct) / 100);
+    if (row.type === "income") {
+      const made = await syncSetAsides(household, row, input.categoryName, input.setAsideGoalIds);
+      if (made.length) setAside = made.reduce((a, m) => a + m.amountCents, 0);
     }
     revalidatePath("/", "layout");
     return { ok: true, id: row.id, setAside };
@@ -118,8 +120,8 @@ export async function updateTransaction(id: string, raw: unknown): Promise<TxRes
       })
       .where(eq(schema.transactions.id, id))
       .returning();
-    // Keeps (or removes) the automatic tithe set-aside linked to this entry.
-    await syncTitheSetAside(household, row, input.categoryName);
+    // Keeps (or removes) the automatic set-asides linked to this entry.
+    await syncSetAsides(household, row, input.categoryName, input.setAsideGoalIds);
     revalidatePath("/", "layout");
     return { ok: true, id };
   } catch (err) {
@@ -157,7 +159,7 @@ export async function restoreTransaction(deleted: DeletedTx): Promise<TxResult> 
     const [row] = await db.insert(schema.transactions).values(deleted).onConflictDoNothing().returning();
     if (row?.type === "income") {
       const cat = row.categoryId ? await db.query.categories.findFirst({ where: eq(schema.categories.id, row.categoryId) }) : null;
-      await syncTitheSetAside(household, row, cat?.name);
+      await syncSetAsides(household, row, cat?.name);
     }
     revalidatePath("/", "layout");
     return { ok: true, id: deleted.id };

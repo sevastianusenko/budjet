@@ -7,7 +7,7 @@ import { getDb, schema } from "@/db";
 import { requireViewerForAction } from "@/lib/auth";
 import { dateInMonth, isValidMonth, monthOf } from "@/lib/dates";
 import { errorMessage, ownedCategory, ownedRecurring } from "@/lib/guards";
-import { syncTitheSetAside } from "@/lib/tithe";
+import { syncSetAsides } from "@/lib/tithe";
 import type { ActionResult } from "./auth";
 
 const billSchema = z.object({
@@ -90,7 +90,7 @@ export async function markBillPaid(id: string, month: string): Promise<ActionRes
         note: bill.name,
       })
       .returning();
-    if (row.type === "income") await syncTitheSetAside(viewer.household, row, bill.name);
+    if (row.type === "income") await syncSetAsides(viewer.household, row, bill.name);
     revalidatePath("/", "layout");
     return { ok: true };
   } catch (err) {

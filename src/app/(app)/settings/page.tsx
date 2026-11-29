@@ -5,6 +5,7 @@ import { loadHousehold } from "@/lib/queries";
 import { HouseholdForm } from "@/components/settings/HouseholdForm";
 import { ProfileForm } from "@/components/settings/ProfileForm";
 import { InviteCard } from "@/components/settings/InviteCard";
+import { SetAsideRules } from "@/components/settings/SetAsideRules";
 import { MembersList } from "@/components/settings/MembersList";
 import { PasswordForm } from "@/components/settings/PasswordForm";
 import { SignOutButton } from "@/components/settings/SignOutButton";
@@ -29,6 +30,16 @@ export default async function SettingsPage() {
           <HouseholdForm name={h.name} needsPct={h.needsPct} wantsPct={h.wantsPct} savingsPct={h.savingsPct} expectedIncomeCents={h.expectedIncomeCents} comparisonProfile={h.comparisonProfile} tithePct={h.tithePct} adults={h.adults} kids={h.children} />
           <InviteCard code={h.inviteCode} />
         </div>
+      </section>
+
+      <section>
+        <SectionTitle>Goal set-asides</SectionTitle>
+        <SetAsideRules
+          tithePct={h.tithePct}
+          goals={data.goals.filter((g) => !g.isTithe && !g.archived).map((g) => ({ id: g.id, name: g.name, icon: g.icon }))}
+          rules={data.setAsideRules.map((r) => ({ goalId: r.goalId, pct: r.pct, categoryIds: r.categoryIds }))}
+          incomeCategories={data.categories.filter((c) => c.kind === "income" && !c.archived).map((c) => ({ id: c.id, name: c.name }))}
+        />
       </section>
 
       <section>

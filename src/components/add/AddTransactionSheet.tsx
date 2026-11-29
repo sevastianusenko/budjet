@@ -10,9 +10,10 @@ import { MemberDot } from "@/components/ui/Bits";
 import { ErrorText, Toggle, inputClass } from "@/components/ui/Field";
 import { useToast } from "@/components/ui/Toast";
 import { addTransaction, deleteTransaction, restoreTransaction, updateTransaction } from "@/actions/transactions";
+import { getIncomeSetAsides } from "@/actions/set-asides";
 import { addDays, dateLabel } from "@/lib/dates";
 import { centsToInput, fmtMoney } from "@/lib/money";
-import type { ShellCategory, ShellGoal, ShellMember, ShellSubcategory, ShellTitheFund } from "@/components/shell/AppShell";
+import type { ShellCategory, ShellGoal, ShellMember, ShellRule, ShellSubcategory, ShellTitheFund } from "@/components/shell/AppShell";
 import type { ItemLite } from "@/lib/items";
 import { describeItem } from "@/lib/receipt-parse";
 
@@ -49,6 +50,7 @@ interface FormProps {
   categories: ShellCategory[];
   subcategories: ShellSubcategory[];
   goals: ShellGoal[];
+  rules: ShellRule[];
   titheFund: ShellTitheFund | null;
   tithePct: number;
   today: string;
@@ -73,7 +75,7 @@ const GROUPS: { key: ShellCategory["group"]; label: string; dot: string }[] = [
 
 type Picker = "category" | "sub" | null;
 
-function EntryForm({ onClose, me, members, categories, subcategories, goals, titheFund, tithePct, today, defaults, edit }: FormProps) {
+function EntryForm({ onClose, me, members, categories, subcategories, goals, rules, titheFund, tithePct, today, defaults, edit }: FormProps) {
   const toast = useToast();
   const [pending, start] = useTransition();
   // A giving entry paid out of the Tithe fund is stored as a fund withdrawal with a category; edit it as an expense.
@@ -95,6 +97,24 @@ function EntryForm({ onClose, me, members, categories, subcategories, goals, tit
     if (defaults?.fromFund !== undefined) return defaults.fromFund;
     return categories.find((c) => c.id === defaults?.categoryId)?.name === "Tithe";
   });
+
+  // Goals the member switched off for this income. When editing, the current choice is loaded from the server.
+  const [off, setOff] = useState<Set<string>>(new Set());
+  const [selectionLoaded, setSelectionLoaded] = useState(!edit || edit.type !== "income");
+  const editId = edit?.type === "income" ? edit.id : null;
+  useEffect(() => {
+    if (!editId) return;
+    let live = true;
+    getIncomeSetAsides(editId).then((res) => {
+      if (!live || !res.ok) return;
+      const on = new Set(res.goalIds);
+      setOff(new Set(rules.filter((r) => !on.has(r.goalId)).map((r) => r.goalId)));
+      setSelectionLoaded(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [editId, rules]);
 
   const subsFor = (catId: string | null) =>
     subcategories.filter((s) => s.categoryId === catId && (!s.archived || s.id === subcategoryId)).sort((a, b) => b.uses - a.uses || a.name.localeCompare(b.name));
@@ -120,6 +140,18 @@ function EntryForm({ onClose, me, members, categories, subcategories, goals, tit
   const subs = subsFor(categoryId);
 
   const cents = Math.round(Number(amount || "0") * 100);
+  const applicableRules = useMemo(
+    () =>
+      type !== "income"
+        ? []
+        : rules
+            .filter((r) => r.categoryIds.length === 0 || (categoryId !== null && r.categoryIds.includes(categoryId)))
+            .flatMap((r) => {
+              const goal = goals.find((g) => g.id === r.goalId && !g.archived && !g.isTithe);
+              return goal ? [{ rule: r, goal }] : [];
+            }),
+    [type, rules, goals, categoryId],
+  );
 
   function switchType(t: EntryType) {
     setType(t);
@@ -179,6 +211,8 @@ function EntryForm({ onClose, me, members, categories, subcategories, goals, tit
           goalId: type === "goal" ? goalId : null,
           note,
           userId: paidBy,
+          // Omitted until the current choice has loaded, so a fast save can't undo it.
+          setAsideGoalIds: type === "income" && selectionLoaded ? applicableRules.filter((a) => !off.has(a.goal.id)).map((a) => a.goal.id) : undefined,
         };
     start(async () => {
       const res = edit ? await updateTransaction(edit.id, payload) : await addTransaction(payload);
@@ -193,7 +227,7 @@ function EntryForm({ onClose, me, members, categories, subcategories, goals, tit
               ? "Withdrawal saved"
               : "Saved to goal"
             : "Expense added";
-      const extra = !edit && type === "income" && res.setAside ? ` · ${fmtMoney(res.setAside, { whole: true })} set aside for tithe` : "";
+      const extra = !edit && type === "income" && res.setAside ? ` · ${fmtMoney(res.setAside, { whole: true })} set aside` : "";
       toast({
         message: edit ? "Entry updated" : `${label} · ${fmtMoney(cents)}${extra}`,
         action: edit
@@ -378,6 +412,38 @@ function EntryForm({ onClose, me, members, categories, subcategories, goals, tit
                 <p className="mt-2 text-xs text-ink-3">
                   {tithePct}% · {fmtMoney(Math.round((cents * tithePct) / 100))} goes to the Tithe fund automatically
                 </p>
+              )}
+              {applicableRules.length > 0 && (
+                <div className="mt-3 space-y-1.5" role="group" aria-label="Set aside from this income">
+                  <p className="text-xs font-medium text-ink-2">Set aside from this income</p>
+                  {applicableRules.map(({ rule, goal }) => {
+                    const on = !off.has(goal.id);
+                    return (
+                      <button
+                        key={goal.id}
+                        type="button"
+                        role="checkbox"
+                        aria-checked={on}
+                        onClick={() =>
+                          setOff((o) => {
+                            const n = new Set(o);
+                            if (n.has(goal.id)) n.delete(goal.id);
+                            else n.add(goal.id);
+                            return n;
+                          })
+                        }
+                        className="flex w-full items-center gap-3 rounded-xl bg-card-2/60 px-3 py-2 text-left hover:bg-card-2"
+                      >
+                        <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${on ? "border-green bg-green text-green-ink" : "border-line-strong"}`}>{on && <Check size={14} strokeWidth={3} />}</span>
+                        <Icon name={goal.icon} size={16} className="shrink-0 text-ink-2" />
+                        <span className="min-w-0 flex-1 truncate text-sm">{goal.name}</span>
+                        <span className="num text-sm text-ink-2">
+                          {rule.pct}%{cents > 0 && ` · ${fmtMoney(Math.round((cents * rule.pct) / 100))}`}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               )}
             </div>
 
