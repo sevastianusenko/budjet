@@ -49,8 +49,10 @@ export function FlowBars({
 }) {
   const [open, setOpen] = useState<Flow | null>(null);
 
-  const { totals, slices } = useMemo(() => {
+  const { totals, toFunds, invested, slices } = useMemo(() => {
     const totals: Record<Flow, number> = { income: 0, expense: 0, goal: 0 };
+    let toFunds = 0;
+    let invested = 0;
     const sums: Record<Flow, Map<string, { name: string; group: Group | "other"; value: number }>> = { income: new Map(), expense: new Map(), goal: new Map() };
     for (const t of txs) {
       // Sorted by what the money did, the way the 50/30/20 check does: the tithe is spending,
@@ -68,6 +70,7 @@ export function FlowBars({
           group = "need";
         } else {
           group = "savings";
+          toFunds += t.amountCents;
         }
         name = goal?.name ?? "Fund";
         id = `fund:${id}`;
@@ -75,24 +78,30 @@ export function FlowBars({
         const cat = categories.find((c) => c.id === id);
         name = cat?.name ?? "Uncategorized";
         group = t.type === "income" ? "income" : (cat?.group ?? "other");
-        if (t.type === "expense" && cat?.group === "savings") flow = "goal";
+        if (t.type === "expense" && cat?.group === "savings") {
+          flow = "goal";
+          invested += t.amountCents;
+        }
       }
       totals[flow] += t.amountCents;
       const row = sums[flow].get(id) ?? { name, group, value: 0 };
       row.value += t.amountCents;
       sums[flow].set(id, row);
     }
-    return { totals, slices: { income: toSlices(sums.income), expense: toSlices(sums.expense), goal: toSlices(sums.goal) } };
+    return { totals, toFunds, invested, slices: { income: toSlices(sums.income), expense: toSlices(sums.expense), goal: toSlices(sums.goal) } };
   }, [txs, categories, goals]);
 
-  const max = Math.max(totals.income, totals.expense, totals.goal, 1);
+  // What should still be there once the income has gone to spending, funds and investing.
+  const left = totals.income - totals.expense - totals.goal;
+  const max = Math.max(totals.income, totals.expense, totals.goal, Math.abs(left), 1);
+  const savedParts = [toFunds !== 0 ? `funds ${fmtMoney(toFunds, { whole: true })}` : null, invested !== 0 ? `investing ${fmtMoney(invested, { whole: true })}` : null].filter(Boolean).join(" · ");
   const current = FLOWS.find((f) => f.id === open) ?? null;
   const shown = open ? slices[open] : [];
   const colors = sliceColors(shown);
   const shownTotal = shown.reduce((a, s) => a + s.value, 0);
 
   return (
-    <section className="rounded-card bg-card p-2 shadow-card" aria-label={`${monthName}: in, out and saved`}>
+    <section className="rounded-card bg-card p-2 shadow-card" aria-label={`${monthName}: in, out, saved and left`}>
       {FLOWS.map((f) => {
         const value = Math.max(totals[f.id], 0);
         const has = slices[f.id].length > 0;
@@ -103,17 +112,34 @@ export function FlowBars({
             disabled={!has}
             onClick={() => setOpen(f.id)}
             aria-label={`${f.label} ${fmtMoney(totals[f.id], { whole: true })}. Show the breakdown`}
-            className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-card-2/60 disabled:cursor-default disabled:hover:bg-transparent"
+            className="block w-full rounded-xl px-2 py-2 text-left hover:bg-card-2/60 disabled:cursor-default disabled:hover:bg-transparent"
           >
-            <span className="w-11 shrink-0 text-[11px] font-semibold uppercase tracking-wide text-ink-3">{f.label}</span>
-            <span className="h-3.5 min-w-0 flex-1 rounded-full bg-card-2">
-              <span className={`block h-full rounded-full ${f.bar}`} style={{ width: `${(value / max) * 100}%`, minWidth: value > 0 ? 6 : 0 }} />
+            <span className="flex items-center gap-3">
+              <span className="w-11 shrink-0 text-[11px] font-semibold uppercase tracking-wide text-ink-3">{f.label}</span>
+              <span className="h-3.5 min-w-0 flex-1 rounded-full bg-card-2">
+                <span className={`block h-full rounded-full ${f.bar}`} style={{ width: `${(value / max) * 100}%`, minWidth: value > 0 ? 6 : 0 }} />
+              </span>
+              <span className={`num w-20 shrink-0 text-right text-[15px] font-semibold ${f.text}`}>{fmtMoney(totals[f.id], { whole: true })}</span>
+              <ChevronRight size={16} className={`shrink-0 ${has ? "text-ink-3" : "text-transparent"}`} />
             </span>
-            <span className={`num w-20 shrink-0 text-right text-[15px] font-semibold ${f.text}`}>{fmtMoney(totals[f.id], { whole: true })}</span>
-            <ChevronRight size={16} className={`shrink-0 ${has ? "text-ink-3" : "text-transparent"}`} />
+            {f.id === "goal" && savedParts && <span className="mt-1 block pl-14 text-xs text-ink-3">{savedParts}</span>}
           </button>
         );
       })}
+
+      <div className="mt-1 border-t border-line px-2 pb-1 pt-2.5">
+        <div className="flex items-center gap-3">
+          <span className="w-11 shrink-0 text-[11px] font-semibold uppercase tracking-wide text-ink-3">Left</span>
+          <span className="h-3.5 min-w-0 flex-1 rounded-full bg-card-2">
+            <span className={`block h-full rounded-full ${left < 0 ? "bg-over" : "bg-need"}`} style={{ width: `${(Math.abs(left) / max) * 100}%`, minWidth: left !== 0 ? 6 : 0 }} />
+          </span>
+          <span className={`num w-20 shrink-0 text-right text-[15px] font-semibold ${left < 0 ? "text-over" : "text-ink"}`}>{fmtMoney(left, { whole: true, signed: left < 0 })}</span>
+          <span className="w-4 shrink-0" />
+        </div>
+        <p className="mt-1 pl-14 text-xs text-ink-3">
+          {left < 0 ? "More went out than came in this month." : "What should still be in the account: in, minus out, minus saved."}
+        </p>
+      </div>
 
       {current && (
         <Sheet open onClose={() => setOpen(null)} title={`${current.title} · ${monthName}`}>

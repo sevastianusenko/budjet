@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import type { GoalLite } from "@/lib/calc";
@@ -115,6 +116,13 @@ export function GoalsScreen({
           action={<Button onClick={() => setEditing("new")}>Create a fund</Button>}
         />
       ) : (
+        <div className="flex justify-end px-1">
+          <Link href="/settings#set-asides" className="text-sm font-medium text-green-text">
+            Set the percent for each jar
+          </Link>
+        </div>
+      )}
+      {active.length === 0 ? null : (
         <ul className="grid grid-cols-2 gap-3">
           {active.map((i) => (
             <GoalCard key={i.goal.id} item={i} monthlyNeeds={monthlyNeeds} onEdit={() => setEditing(i.goal)} onAdd={() => openNew({ type: "goal", goalId: i.goal.id })} onSpend={() => openNew({ type: "expense", fundId: i.goal.id })} />

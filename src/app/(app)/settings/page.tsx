@@ -33,7 +33,7 @@ export default async function SettingsPage() {
       </section>
 
       <section>
-        <SectionTitle>Fund set-asides</SectionTitle>
+        <SectionTitle>Jars: percent of income</SectionTitle>
         <SetAsideRules
           tithePct={h.tithePct}
           goals={data.goals.filter((g) => !g.isTithe && !g.archived).map((g) => ({ id: g.id, name: g.name, icon: g.icon }))}

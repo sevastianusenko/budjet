@@ -2,10 +2,9 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { Plus } from "lucide-react";
 import { deleteSetAsideRule, saveSetAsideRule } from "@/actions/set-asides";
 import { Button } from "@/components/ui/Button";
-import { ErrorText, Field, Input, Select } from "@/components/ui/Field";
+import { ErrorText, inputClass } from "@/components/ui/Field";
 import { Icon } from "@/components/ui/Icon";
 import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
@@ -25,21 +24,46 @@ interface IncomeCat {
   name: string;
 }
 
-/** Settings: which goals get a percent of which income. They show up as ticks when income is added. */
+/**
+ * Settings: every fund (jar) with the percent of income it gets. Type a percent to switch a jar on,
+ * clear it to switch it off; tap the line under the name to limit it to certain kinds of income.
+ */
 export function SetAsideRules({ goals, rules, incomeCategories, tithePct }: { goals: GoalOpt[]; rules: Rule[]; incomeCategories: IncomeCat[]; tithePct: number }) {
-  const [editing, setEditing] = useState<Rule | "new" | null>(null);
-  const live = rules.filter((r) => goals.some((g) => g.id === r.goalId));
-  const free = goals.filter((g) => !live.some((r) => r.goalId === g.id));
-  const total = live.reduce((a, r) => a + r.pct, 0) + tithePct;
-  const goal = (id: string) => goals.find((g) => g.id === id);
-  const appliesTo = (r: Rule) => (r.categoryIds.length === 0 ? "every income" : r.categoryIds.map((id) => incomeCategories.find((c) => c.id === id)?.name ?? "?").join(", "));
+  const toast = useToast();
+  const [, start] = useTransition();
+  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(goals.map((g) => [g.id, String(rules.find((r) => r.goalId === g.id)?.pct ?? "")])));
+  const [editing, setEditing] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const rule = (id: string) => rules.find((r) => r.goalId === id);
+  const pctOf = (id: string) => Math.max(0, Math.min(100, Math.round(Number(values[id]) || 0)));
+  const total = goals.reduce((a, g) => a + pctOf(g.id), 0) + tithePct;
+  const appliesTo = (r: Rule | undefined) => (!r || r.categoryIds.length === 0 ? "Every income" : r.categoryIds.map((id) => incomeCategories.find((c) => c.id === id)?.name ?? "?").join(", "));
+
+  /** Saves one jar's percent when the field loses focus. Empty or 0 switches the jar off. */
+  function commit(goalId: string) {
+    const pct = pctOf(goalId);
+    const current = rule(goalId);
+    if ((current?.pct ?? 0) === pct) return;
+    setError(null);
+    start(async () => {
+      const res = pct === 0 ? await deleteSetAsideRule(goalId) : await saveSetAsideRule({ goalId, pct, categoryIds: current?.categoryIds ?? [] });
+      if (!res.ok) return setError(res.error);
+      setValues((v) => ({ ...v, [goalId]: pct === 0 ? "" : String(pct) }));
+      toast({ message: pct === 0 ? "Jar switched off" : `${pct}% of income goes to this jar` });
+    });
+  }
 
   return (
-    <div className="space-y-3">
+    <div id="set-asides" className="scroll-mt-24 space-y-3">
       <p className="px-1 text-sm text-ink-2">
-        When you add income, Hearth offers to put a percent into these funds. You can untick one for a single income. Existing entries are not changed.
+        The percent of each income that goes into every jar. When you add income, each jar shows as a tick you can switch off for that one income. Entries already logged are not changed.
       </p>
-      {(live.length > 0 || tithePct > 0) && (
+      {goals.length === 0 && tithePct === 0 ? (
+        <p className="px-1 text-sm text-ink-3">
+          No funds yet. <Link href="/goals" className="font-medium text-green-text">Create one on the Funds tab</Link>, then come back to set a percent.
+        </p>
+      ) : (
         <ul className="divide-y divide-line rounded-card bg-card shadow-card">
           {tithePct > 0 && (
             <li className="flex items-center gap-3 px-4 py-3">
@@ -50,121 +74,108 @@ export function SetAsideRules({ goals, rules, incomeCategories, tithePct }: { go
                 <span className="block truncate text-[15px] font-medium">Tithe fund</span>
                 <span className="block text-xs text-ink-3">Every income · change it under Household</span>
               </span>
-              <span className="num text-[15px] font-semibold">{tithePct}%</span>
+              <span className="num w-20 pr-3 text-right text-[15px] font-semibold">{tithePct}%</span>
             </li>
           )}
-          {live.map((r) => {
-            const g = goal(r.goalId);
+          {goals.map((g) => {
+            const r = rule(g.id);
             return (
-              <li key={r.goalId}>
-                <button type="button" onClick={() => setEditing(r)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-card-2/60">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-card-2 text-ink-2">
-                    <Icon name={g?.icon ?? "PiggyBank"} size={18} />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[15px] font-medium">{g?.name}</span>
-                    <span className="block truncate text-xs text-ink-3">{appliesTo(r)}</span>
-                  </span>
-                  <span className="num text-[15px] font-semibold">{r.pct}%</span>
-                </button>
+              <li key={g.id} className="flex items-center gap-3 px-4 py-2.5">
+                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-card-2 ${pctOf(g.id) > 0 ? "text-save" : "text-ink-3"}`}>
+                  <Icon name={g.icon} size={18} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <label htmlFor={`jar-${g.id}`} className="block truncate text-[15px] font-medium">
+                    {g.name}
+                  </label>
+                  {r ? (
+                    <button type="button" onClick={() => setEditing(g.id)} className="block max-w-full truncate text-left text-xs font-medium text-green-text">
+                      {appliesTo(r)} · change
+                    </button>
+                  ) : (
+                    <span className="block text-xs text-ink-3">Off</span>
+                  )}
+                </span>
+                <span className="relative w-20 shrink-0">
+                  <input
+                    id={`jar-${g.id}`}
+                    inputMode="numeric"
+                    placeholder="0"
+                    value={values[g.id] ?? ""}
+                    onChange={(e) => setValues((v) => ({ ...v, [g.id]: e.target.value.replace(/[^\d]/g, "").slice(0, 3) }))}
+                    onBlur={() => commit(g.id)}
+                    onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+                    aria-label={`${g.name}: percent of income`}
+                    className={`${inputClass} num h-10 pl-3 pr-7 text-right`}
+                  />
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-ink-3">%</span>
+                </span>
               </li>
             );
           })}
+          <li className="flex items-center gap-3 px-4 py-3">
+            <span className="min-w-0 flex-1 text-sm text-ink-2">
+              Goes to jars from each income
+              <span className={`block text-xs ${total > 100 ? "text-warn" : "text-ink-3"}`}>{total > 100 ? "That is more than the income itself." : `${100 - total}% stays for spending and the plan.`}</span>
+            </span>
+            <span className={`num w-20 pr-3 text-right text-[15px] font-semibold ${total > 100 ? "text-warn" : ""}`}>{total}%</span>
+          </li>
         </ul>
       )}
-      {total > 100 && <p className="px-1 text-xs text-warn">These add up to {total}% of an income, which is more than the income itself.</p>}
-      {goals.length === 0 ? (
-        <p className="px-1 text-sm text-ink-3">
-          No funds yet. <Link href="/goals" className="font-medium text-green-text">Create one on the Funds tab</Link>, then come back to set a percent.
-        </p>
-      ) : (
-        <Button variant="secondary" className="w-full" disabled={free.length === 0} onClick={() => setEditing("new")}>
-          <Plus size={18} /> {free.length === 0 ? "Every fund has a rule" : "Add a set-aside"}
-        </Button>
+      <ErrorText>{error}</ErrorText>
+      {editing && rule(editing) && (
+        <IncomeSheet key={editing} onClose={() => setEditing(null)} rule={rule(editing)!} name={goals.find((g) => g.id === editing)?.name ?? "Fund"} incomeCategories={incomeCategories} />
       )}
-      {editing !== null && <RuleSheet onClose={() => setEditing(null)} rule={editing === "new" ? null : editing} goals={editing === "new" ? free : goals.filter((g) => g.id === editing.goalId)} incomeCategories={incomeCategories} />}
     </div>
   );
 }
 
-function RuleSheet({ onClose, rule, goals, incomeCategories }: { onClose: () => void; rule: Rule | null; goals: GoalOpt[]; incomeCategories: IncomeCat[] }) {
+/** Which kinds of income feed one jar. */
+function IncomeSheet({ onClose, rule, name, incomeCategories }: { onClose: () => void; rule: Rule; name: string; incomeCategories: IncomeCat[] }) {
   const toast = useToast();
   const [pending, start] = useTransition();
-  const [goalId, setGoalId] = useState(rule?.goalId ?? goals[0]?.id ?? "");
-  const [pct, setPct] = useState(rule ? String(rule.pct) : "10");
-  const [cats, setCats] = useState<string[]>(rule?.categoryIds ?? []);
+  const [cats, setCats] = useState<string[]>(rule.categoryIds);
   const [error, setError] = useState<string | null>(null);
-
   const toggle = (id: string) => setCats((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
 
   return (
     <Sheet
       open
       onClose={onClose}
-      title={rule ? "Edit set-aside" : "New set-aside"}
+      title={`${name}: which income`}
       footer={
-        <div className="flex gap-2">
-          {rule && (
-            <Button
-              variant="danger"
-              disabled={pending}
-              onClick={() =>
-                start(async () => {
-                  const res = await deleteSetAsideRule(rule.goalId);
-                  if (!res.ok) return setError(res.error);
-                  onClose();
-                  toast({ message: "Set-aside removed. Entries already set aside stay." });
-                })
-              }
-            >
-              Remove
-            </Button>
-          )}
-          <Button
-            className="flex-1"
-            size="lg"
-            disabled={pending}
-            onClick={() =>
-              start(async () => {
-                const res = await saveSetAsideRule({ goalId, pct: Math.round(Number(pct)), categoryIds: cats });
-                if (!res.ok) return setError(res.error);
-                onClose();
-                toast({ message: rule ? "Set-aside updated" : "Set-aside added" });
-              })
-            }
-          >
-            {rule ? "Save changes" : "Add set-aside"}
-          </Button>
-        </div>
+        <Button
+          className="w-full"
+          size="lg"
+          disabled={pending}
+          onClick={() =>
+            start(async () => {
+              const res = await saveSetAsideRule({ goalId: rule.goalId, pct: rule.pct, categoryIds: cats });
+              if (!res.ok) return setError(res.error);
+              onClose();
+              toast({ message: "Saved" });
+            })
+          }
+        >
+          Save
+        </Button>
       }
     >
-      <div className="space-y-4 pb-2 pt-1">
-        <Field label="Fund">
-          <Select value={goalId} onChange={(e) => setGoalId(e.target.value)} disabled={Boolean(rule)}>
-            {goals.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Percent of each income" hint="For example 10 puts $10 aside from every $100.">
-          <Input type="number" inputMode="numeric" min={1} max={100} className="num" value={pct} onChange={(e) => setPct(e.target.value)} />
-        </Field>
-        <div>
-          <p className="mb-1.5 text-[13px] font-medium text-ink-2">Which income</p>
-          <div className="flex flex-wrap gap-2">
-            <Chip active={cats.length === 0} onClick={() => setCats([])}>
-              Every income
+      <div className="space-y-3 pb-2 pt-1">
+        <p className="text-sm text-ink-2">
+          {rule.pct}% goes to {name} from:
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Chip active={cats.length === 0} onClick={() => setCats([])}>
+            Every income
+          </Chip>
+          {incomeCategories.map((c) => (
+            <Chip key={c.id} active={cats.includes(c.id)} onClick={() => toggle(c.id)}>
+              {c.name}
             </Chip>
-            {incomeCategories.map((c) => (
-              <Chip key={c.id} active={cats.includes(c.id)} onClick={() => toggle(c.id)}>
-                {c.name}
-              </Chip>
-            ))}
-          </div>
-          <p className="mt-1.5 text-xs text-ink-3">{cats.length === 0 ? "Offered on every income you add." : "Offered only on the incomes you picked."}</p>
+          ))}
         </div>
+        <p className="text-xs text-ink-3">{cats.length === 0 ? "Offered on every income you add." : "Offered only on the incomes you picked."}</p>
         <ErrorText>{error}</ErrorText>
       </div>
     </Sheet>
