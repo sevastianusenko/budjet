@@ -14,7 +14,7 @@ type Flow = "income" | "expense" | "goal";
 const FLOWS: { id: Flow; label: string; center: string; title: string; bar: string; text: string }[] = [
   { id: "income", label: "In", center: "Income", title: "Income by source", bar: "bg-green", text: "text-green-text" },
   { id: "expense", label: "Out", center: "Spent", title: "Spending by category", bar: "bg-ink", text: "text-ink" },
-  { id: "goal", label: "Saved", center: "Saved", title: "Set aside by fund", bar: "bg-save", text: "text-save" },
+  { id: "goal", label: "Saved", center: "Saved", title: "Saved and invested", bar: "bg-save", text: "text-save" },
 ];
 
 /** Biggest first, at most `max` slices; the tail becomes "Everything else". */
@@ -44,7 +44,7 @@ export function FlowBars({
 }: {
   txs: Transaction[];
   categories: { id: string; name: string; group?: Group }[];
-  goals: { id: string; name: string }[];
+  goals: { id: string; name: string; isTithe?: boolean }[];
   monthName: string;
 }) {
   const [open, setOpen] = useState<Flow | null>(null);
@@ -53,15 +53,34 @@ export function FlowBars({
     const totals: Record<Flow, number> = { income: 0, expense: 0, goal: 0 };
     const sums: Record<Flow, Map<string, { name: string; group: Group | "other"; value: number }>> = { income: new Map(), expense: new Map(), goal: new Map() };
     for (const t of txs) {
-      totals[t.type] += t.amountCents;
-      const isGoal = t.type === "goal";
-      const id = (isGoal ? t.goalId : t.categoryId) ?? "none";
-      const cat = isGoal ? undefined : categories.find((c) => c.id === id);
-      const name = isGoal ? (goals.find((g) => g.id === id)?.name ?? "Fund") : (cat?.name ?? "Uncategorized");
-      const group: Group | "other" = isGoal ? "savings" : t.type === "income" ? "income" : (cat?.group ?? "other");
-      const row = sums[t.type].get(id) ?? { name, group, value: 0 };
+      // Sorted by what the money did, the way the 50/30/20 check does: the tithe is spending,
+      // investing and other saving categories are savings.
+      let flow: Flow = t.type;
+      let id = (t.type === "goal" ? t.goalId : t.categoryId) ?? "none";
+      let name: string;
+      let group: Group | "other";
+      if (t.type === "goal") {
+        const goal = goals.find((g) => g.id === id);
+        if (goal?.isTithe) {
+          // Counted once, when it is set aside; giving it out of the fund later is not new spending.
+          if (t.amountCents <= 0) continue;
+          flow = "expense";
+          group = "need";
+        } else {
+          group = "savings";
+        }
+        name = goal?.name ?? "Fund";
+        id = `fund:${id}`;
+      } else {
+        const cat = categories.find((c) => c.id === id);
+        name = cat?.name ?? "Uncategorized";
+        group = t.type === "income" ? "income" : (cat?.group ?? "other");
+        if (t.type === "expense" && cat?.group === "savings") flow = "goal";
+      }
+      totals[flow] += t.amountCents;
+      const row = sums[flow].get(id) ?? { name, group, value: 0 };
       row.value += t.amountCents;
-      sums[t.type].set(id, row);
+      sums[flow].set(id, row);
     }
     return { totals, slices: { income: toSlices(sums.income), expense: toSlices(sums.expense), goal: toSlices(sums.goal) } };
   }, [txs, categories, goals]);
