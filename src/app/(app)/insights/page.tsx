@@ -305,15 +305,19 @@ export default async function InsightsPage({ searchParams }: { searchParams: Sea
       </div>
       <MonthSwitcher month={month} currentMonth={currentMonth} />
 
-      <SafeToSpendCard summary={summary} />
-      <PulseStrip summary={summary} members={members} />
-      <SplitBar summary={summary} />
-      {nowInsights.length > 0 && <InsightCards insights={nowInsights} />}
-      <CategoryPulse details={details} month={month} marker={summary.status === "current" ? summary.dayOfMonth / summary.daysInMonth : null} today={viewer.today} />
-      <UpcomingBills bills={data.recurring} txs={data.txs} month={month} today={viewer.today} categories={data.categories} />
-
-      <h2 className="display px-1 pt-2 text-xl font-semibold tracking-tight">Insights</h2>
-      <InsightsScreen d={d} />
+      <InsightsScreen
+        d={d}
+        now={
+          <>
+            <SafeToSpendCard summary={summary} />
+            <PulseStrip summary={summary} members={members} />
+            <SplitBar summary={summary} />
+            {nowInsights.length > 0 && <InsightCards insights={nowInsights} />}
+            <UpcomingBills bills={data.recurring} txs={data.txs} month={month} today={viewer.today} categories={data.categories} />
+          </>
+        }
+        categories={<CategoryPulse details={details} month={month} marker={summary.status === "current" ? summary.dayOfMonth / summary.daysInMonth : null} today={viewer.today} />}
+      />
     </div>
   );
 }
