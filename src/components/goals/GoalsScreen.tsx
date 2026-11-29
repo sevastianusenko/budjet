@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { PiggyBank, Plus } from "lucide-react";
-import { HeroChips, HeroEyebrow, HeroShell } from "@/components/insights/SectionHero";
+import { Plus } from "lucide-react";
 import type { GoalLite } from "@/lib/calc";
 import { monthLabel } from "@/lib/dates";
 import { fmtMoney } from "@/lib/money";
@@ -68,21 +67,16 @@ export function GoalsScreen({
         </Button>
       </div>
 
-      <HeroShell tone="save" icon={PiggyBank}>
-        <HeroEyebrow
-          tone="save"
-          icon={PiggyBank}
-          aside={
+      <section className="rounded-card bg-card p-5 shadow-card">
+        <div className="flex items-center justify-between">
+          <p className="text-[13px] font-semibold uppercase tracking-wide text-ink-3">In your funds</p>
           <Explain title="Funds">
             <p>Saved = starting amount + every &quot;To fund&quot; entry and automatic set-aside, minus what was withdrawn or spent from the fund. Progress is saved ÷ target.</p>
             <p>&quot;Needs per month&quot; divides what&apos;s left by the months until the deadline. ETA uses your average contribution over the last few months, or the monthly plan if you&apos;re just starting.</p>
             <p>The Emergency Fund shows how many months of essential (needs) spending it covers, based on your 3-month average.</p>
           </Explain>
-          }
-        >
-          In your funds
-        </HeroEyebrow>
-        <p className="display mt-2 text-4xl font-semibold tracking-tight">
+        </div>
+        <p className="display mt-1 text-4xl font-semibold tracking-tight">
           <Money cents={totalSaved} whole plain />
           {totalTarget > 0 && <span className="ml-2 text-lg font-medium text-ink-3">of {fmtMoney(totalTarget, { whole: true, compact: true })}</span>}
         </p>
@@ -98,14 +92,7 @@ export function GoalsScreen({
             </>
           )}
         </p>
-        <HeroChips
-          chips={[
-            { label: "Jars", value: String(active.length) },
-            ...(active.some((i) => i.done) ? [{ label: "Full", value: String(active.filter((i) => i.done).length) }] : []),
-            ...(tithe ? [{ label: "Tithe fund", value: fmtMoney(tithe.stats.balance, { whole: true }) }] : []),
-          ]}
-        />
-      </HeroShell>
+      </section>
 
       {tithe && (
         <div className="space-y-2">
