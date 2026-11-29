@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { CalendarDays, HeartHandshake, Scale, TrendingUp, Wallet, Zap, type LucideIcon } from "lucide-react";
+import { SectionHero } from "./SectionHero";
 import { fmtMoney, fmtPct } from "@/lib/money";
 import { monthLabel } from "@/lib/dates";
 import { Sheet } from "@/components/ui/Sheet";
@@ -20,13 +22,13 @@ import type { InsightsData } from "./types";
 
 type TabId = "now" | "month" | "trends" | "money" | "compare" | "ours";
 
-const TABS: { id: TabId; label: string }[] = [
-  { id: "now", label: "Now" },
-  { id: "month", label: "Month" },
-  { id: "trends", label: "Trends" },
-  { id: "money", label: "Money" },
-  { id: "compare", label: "Compare" },
-  { id: "ours", label: "Ours" },
+const TABS: { id: TabId; label: string; icon: LucideIcon }[] = [
+  { id: "now", label: "Now", icon: Zap },
+  { id: "month", label: "Month", icon: CalendarDays },
+  { id: "trends", label: "Trends", icon: TrendingUp },
+  { id: "money", label: "Money", icon: Wallet },
+  { id: "compare", label: "Compare", icon: Scale },
+  { id: "ours", label: "Ours", icon: HeartHandshake },
 ];
 
 /**
@@ -45,6 +47,16 @@ export function InsightsScreen({ d, now, categories }: { d: InsightsData; now: R
   const oursLabel = d.giving && d.business ? "Giving & business" : d.business ? "Business" : "Giving";
   const tabs = TABS.filter((x) => x.id !== "ours" || hasOurs).map((x) => (x.id === "ours" ? { ...x, label: oursLabel } : x));
 
+  // The one number each section opens with.
+  const whole = (c: number) => fmtMoney(c, { whole: true });
+  const monthName = monthLabel(d.month);
+  const bal = d.balance.points[d.balance.points.length - 1] ?? null;
+  const topCat = d.categoryRows[0] ?? null;
+  const topSource = d.income.sources[0] ?? null;
+  const y = d.year.totals;
+  const cmp = d.comparison;
+  const cmpDiff = cmp.youTotal - cmp.typicalTotal;
+
   return (
     <div className="space-y-5">
       <div role="tablist" aria-label="Insights sections" className="no-print sticky top-0 z-20 -mx-4 flex gap-1.5 overflow-x-auto bg-paper/95 px-4 py-2 backdrop-blur [scrollbar-width:none]">
@@ -58,8 +70,9 @@ export function InsightsScreen({ d, now, categories }: { d: InsightsData; now: R
               setTab(x.id);
               window.scrollTo({ top: 0 });
             }}
-            className={`h-9 shrink-0 rounded-full border px-4 text-sm font-medium ${tab === x.id ? "border-green bg-green text-green-ink" : "border-line bg-card text-ink-2 hover:bg-card-2"}`}
+            className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium ${tab === x.id ? "border-green bg-green text-green-ink" : "border-line bg-card text-ink-2 hover:bg-card-2"}`}
           >
+            <x.icon aria-hidden size={16} />
             {x.label}
           </button>
         ))}
@@ -69,6 +82,20 @@ export function InsightsScreen({ d, now, categories }: { d: InsightsData; now: R
 
       {tab === "month" && (
         <>
+          {bal && (
+            <SectionHero
+              tone={bal.net < 0 ? "over" : "green"}
+              icon={CalendarDays}
+              eyebrow={d.monthStatus === "current" ? `${monthName} so far` : monthName}
+              headline={fmtMoney(bal.net, { whole: true, signed: true })}
+              text={bal.net < 0 ? "More has gone out than come in." : "Income minus spending: the month is in the plus."}
+              chips={[
+                { label: "In", value: whole(bal.income) },
+                { label: "Out", value: whole(bal.spent) },
+                ...(topCat ? [{ label: "Biggest", value: `${topCat.name} ${whole(topCat.spent)}` }] : []),
+              ]}
+            />
+          )}
           <MonthSection d={d} onDetail={setDetailId} />
           {categories}
         </>
@@ -76,6 +103,18 @@ export function InsightsScreen({ d, now, categories }: { d: InsightsData; now: R
 
       {tab === "trends" && (
         <>
+          <SectionHero
+            tone="save"
+            icon={TrendingUp}
+            eyebrow={`Savings rate · ${t.fullMonthCount || 0} full months`}
+            headline={t.avgRate !== null ? fmtPct(t.avgRate) : "—"}
+            text={t.avgRate === null ? "Log a full month of income to see where you are heading." : t.avgRate >= t.targetSavingsShare ? `At or above your ${fmtPct(t.targetSavingsShare)} target.` : `Your target is ${fmtPct(t.targetSavingsShare)}.`}
+            chips={[
+              { label: `Kept in ${t.ytd.year}`, value: fmtMoney(t.ytd.kept, { whole: true, signed: true }) },
+              ...(t.efMonths !== null ? [{ label: "Emergency fund", value: `${t.efMonths.toFixed(1)} months` }] : []),
+              ...(t.goalsCount ? [{ label: "In funds", value: whole(t.balanceNow) }] : []),
+            ]}
+          />
       <WindowChips value={d.window} />
 
       <div className="grid grid-cols-2 gap-2">
@@ -127,15 +166,66 @@ export function InsightsScreen({ d, now, categories }: { d: InsightsData; now: R
 
       {tab === "money" && (
         <>
+          <SectionHero
+            tone="need"
+            icon={Wallet}
+            eyebrow={`Income in ${y.year}`}
+            headline={whole(y.income)}
+            text={y.months ? `${y.months} month${y.months === 1 ? "" : "s"} logged, about ${whole(Math.round(y.income / y.months))} a month.` : "No income logged this year yet."}
+            chips={[
+              { label: "Spent", value: whole(y.spent) },
+              { label: "Kept", value: fmtMoney(y.kept, { whole: true, signed: true }) },
+              ...(topSource ? [{ label: "Top source", value: topSource.name }] : []),
+            ]}
+          />
           <WindowChips value={d.window} />
           <MoneySection d={d} onDetail={setDetailId} />
         </>
       )}
 
-      {tab === "compare" && <BenchmarkSection d={d} onDetail={setDetailId} />}
+      {tab === "compare" && (
+        <>
+          <SectionHero
+            tone="want"
+            icon={Scale}
+            eyebrow={`You vs ${cmp.ref.short}`}
+            headline={cmp.youTotal > 0 ? whole(Math.abs(cmpDiff)) : "—"}
+            text={cmp.youTotal > 0 ? `${cmpDiff > 0 ? "more" : "less"} a month than a similar household in the same categories.` : "Log a month of spending to compare."}
+            chips={[
+              { label: "You", value: `${whole(cmp.youTotal)}/mo` },
+              { label: cmp.ref.short, value: `${whole(cmp.typicalTotal)}/mo` },
+            ]}
+          />
+          <BenchmarkSection d={d} onDetail={setDetailId} />
+        </>
+      )}
 
       {tab === "ours" && hasOurs && (
         <>
+          {d.giving ? (
+            <SectionHero
+              tone="warn"
+              icon={HeartHandshake}
+              eyebrow={`Given · last ${d.months.length} months`}
+              headline={whole(d.giving.totals.given)}
+              text={d.giving.totals.income > 0 ? `${fmtPct(d.giving.totals.given / d.giving.totals.income)} of the income in that time.` : undefined}
+              chips={[
+                { label: "Set aside", value: whole(d.giving.totals.setAside) },
+                ...(d.giving.tithePct > 0 ? [{ label: "Tithe", value: `${d.giving.tithePct}%` }] : []),
+              ]}
+            />
+          ) : d.business ? (
+            <SectionHero
+              tone="warn"
+              icon={Wallet}
+              eyebrow={`Business · ${d.business.year}`}
+              headline={fmtMoney(d.business.totals.net, { whole: true, signed: true })}
+              chips={[
+                { label: "Income", value: whole(d.business.totals.income) },
+                { label: "Expenses", value: whole(d.business.totals.expenses) },
+              ]}
+            />
+          ) : null}
           <WindowChips value={d.window} />
           <FamilySection d={d} />
         </>
