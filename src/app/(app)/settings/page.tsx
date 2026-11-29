@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Camera, ChevronRight, CircleHelp, Download, FileSpreadsheet, FileText, ListTree, ReceiptText } from "lucide-react";
+import { CalendarRange, Camera, ChevronRight, CircleHelp, Download, FileSpreadsheet, FileText, ListTree, ReceiptText } from "lucide-react";
 import { requireViewer } from "@/lib/auth";
 import { loadHousehold } from "@/lib/queries";
 import { HouseholdForm } from "@/components/settings/HouseholdForm";
@@ -63,6 +63,13 @@ export default async function SettingsPage() {
       <section>
         <SectionTitle>Setup</SectionTitle>
         <ul className="divide-y divide-line rounded-card bg-card shadow-card">
+          <li>
+            <Link href="/settings/year-plan" className="flex items-center gap-3 px-4 py-3.5 hover:bg-card-2/60">
+              <CalendarRange size={20} className="text-ink-2" />
+              <span className="flex-1 text-[15px] font-medium">Year plan: budget for 12 months</span>
+              <ChevronRight size={18} className="text-ink-3" />
+            </Link>
+          </li>
           <li>
             <Link href="/settings/categories" className="flex items-center gap-3 px-4 py-3.5 hover:bg-card-2/60">
               <ListTree size={20} className="text-ink-2" />

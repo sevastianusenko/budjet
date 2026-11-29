@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb, schema } from "@/db";
@@ -50,6 +50,41 @@ export async function copyLastMonth(targetMonth: string): Promise<ActionResult> 
     });
     if (prev.length === 0) return { ok: false, error: "Last month has no plan to copy." };
     for (const b of prev) await upsertPlanned(household.id, b.categoryId, m, b.plannedCents);
+    revalidatePath("/", "layout");
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: errorMessage(err) };
+  }
+}
+
+/** How many months a year plan fills in. */
+const YEAR_PLAN_MONTHS = 12;
+
+/**
+ * Year plan from Settings: writes the same monthly amount per category into twelve months
+ * starting at `startMonth`. Months that already had a plan for those categories are replaced.
+ */
+export async function applyYearPlan(raw: { startMonth: string; plans: { categoryId: string; plannedCents: number }[] }): Promise<ActionResult> {
+  try {
+    const parsed = z
+      .object({ startMonth: month, plans: z.array(z.object({ categoryId: z.string(), plannedCents: cents })).min(1, "Nothing to plan.").max(200) })
+      .parse(raw);
+    const { household } = await requireViewerForAction();
+    const db = await getDb();
+    const ids = [...new Set(parsed.plans.map((p) => p.categoryId))];
+    const owned = await db.query.categories.findMany({
+      where: and(eq(schema.categories.householdId, household.id), eq(schema.categories.kind, "expense"), inArray(schema.categories.id, ids)),
+    });
+    if (owned.length !== ids.length) return { ok: false, error: "One of those categories no longer exists." };
+    const rows = parsed.plans.flatMap((p) =>
+      Array.from({ length: YEAR_PLAN_MONTHS }, (_, i) => ({ householdId: household.id, categoryId: p.categoryId, month: addMonths(parsed.startMonth, i), plannedCents: p.plannedCents })),
+    );
+    for (let i = 0; i < rows.length; i += 500) {
+      await db
+        .insert(schema.budgets)
+        .values(rows.slice(i, i + 500))
+        .onConflictDoUpdate({ target: [schema.budgets.categoryId, schema.budgets.month], set: { plannedCents: sql`excluded.planned_cents` } });
+    }
     revalidatePath("/", "layout");
     return { ok: true };
   } catch (err) {
