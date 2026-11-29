@@ -49,10 +49,11 @@ export function FlowBars({
 }) {
   const [open, setOpen] = useState<Flow | null>(null);
 
-  const { totals, toFunds, invested, slices } = useMemo(() => {
+  const { totals, toFunds, invested, tithe, slices } = useMemo(() => {
     const totals: Record<Flow, number> = { income: 0, expense: 0, goal: 0 };
     let toFunds = 0;
     let invested = 0;
+    let tithe = 0;
     const sums: Record<Flow, Map<string, { name: string; group: Group | "other"; value: number }>> = { income: new Map(), expense: new Map(), goal: new Map() };
     for (const t of txs) {
       // Sorted by what the money did, the way the 50/30/20 check does: the tithe is spending,
@@ -68,6 +69,7 @@ export function FlowBars({
           if (t.amountCents <= 0) continue;
           flow = "expense";
           group = "need";
+          tithe += t.amountCents;
         } else {
           group = "savings";
           toFunds += t.amountCents;
@@ -88,7 +90,7 @@ export function FlowBars({
       row.value += t.amountCents;
       sums[flow].set(id, row);
     }
-    return { totals, toFunds, invested, slices: { income: toSlices(sums.income), expense: toSlices(sums.expense), goal: toSlices(sums.goal) } };
+    return { totals, toFunds, invested, tithe, slices: { income: toSlices(sums.income), expense: toSlices(sums.expense), goal: toSlices(sums.goal) } };
   }, [txs, categories, goals]);
 
   // What should still be there once the income has gone to spending, funds and investing.
@@ -123,6 +125,7 @@ export function FlowBars({
               <ChevronRight size={16} className={`shrink-0 ${has ? "text-ink-3" : "text-transparent"}`} />
             </span>
             {f.id === "goal" && savedParts && <span className="mt-1 block pl-14 text-xs text-ink-3">{savedParts}</span>}
+            {f.id === "expense" && tithe > 0 && <span className="mt-1 block pl-14 text-xs text-ink-3">includes tithe {fmtMoney(tithe, { whole: true })}</span>}
           </button>
         );
       })}
@@ -137,7 +140,7 @@ export function FlowBars({
           <span className="w-4 shrink-0" />
         </div>
         <p className="mt-1 pl-14 text-xs text-ink-3">
-          {left < 0 ? "More went out than came in this month." : "What should still be in the account: in, minus out, minus saved."}
+          {left < 0 ? "More went out than came in this month." : tithe > 0 ? "What should still be in the account: in, minus out (tithe included), minus saved." : "What should still be in the account: in, minus out, minus saved."}
         </p>
       </div>
 
