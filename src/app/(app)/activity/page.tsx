@@ -1,6 +1,6 @@
 import { requireViewer } from "@/lib/auth";
 import { loadHousehold, resolveMonth, type SearchParams } from "@/lib/queries";
-import { monthOf } from "@/lib/dates";
+import { monthLabel, monthOf } from "@/lib/dates";
 import { MonthSwitcher } from "@/components/shell/MonthSwitcher";
 import { ActivityList } from "@/components/activity/ActivityList";
 import { groupItems } from "@/lib/items";
@@ -32,11 +32,13 @@ export default async function ActivityPage({ searchParams }: { searchParams: Sea
       <ActivityList
         txs={txs}
         members={data.members.map((m) => ({ id: m.id, name: m.name, color: m.color }))}
-        categories={data.categories.map((c) => ({ id: c.id, name: c.name, icon: c.icon }))}
+        categories={data.categories.map((c) => ({ id: c.id, name: c.name, icon: c.icon, group: c.group }))}
         subcategories={data.subcategories.map((s) => ({ id: s.id, name: s.name }))}
         goals={data.goals.map((g) => ({ id: g.id, name: g.name, icon: g.icon, isTithe: g.isTithe }))}
         itemsByTx={groupItems(data.receiptItems)}
         today={viewer.today}
+        monthName={monthLabel(month)}
+        isCurrentMonth={month === monthOf(viewer.today)}
       />
     </div>
   );

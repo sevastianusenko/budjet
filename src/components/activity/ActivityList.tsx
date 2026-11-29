@@ -5,7 +5,9 @@ import { Search } from "lucide-react";
 import type { Transaction } from "@/db/schema";
 import { dateLabel } from "@/lib/dates";
 import { fmtMoney } from "@/lib/money";
-import { Empty, MemberDot, Money } from "@/components/ui/Bits";
+import { Empty, MemberDot } from "@/components/ui/Bits";
+import type { Group } from "@/lib/calc";
+import { FlowBars } from "./FlowBars";
 import { FeedRows } from "./FeedRows";
 import type { ItemLite } from "@/lib/items";
 
@@ -19,24 +21,26 @@ export function ActivityList({
   goals,
   itemsByTx = {},
   today,
+  monthName,
+  isCurrentMonth,
 }: {
   txs: Transaction[];
   members: { id: string; name: string; color: string }[];
-  categories: { id: string; name: string; icon: string }[];
+  categories: { id: string; name: string; icon: string; group?: Group }[];
   subcategories: { id: string; name: string }[];
   goals: { id: string; name: string; icon: string; isTithe?: boolean }[];
   itemsByTx?: Record<string, ItemLite[]>;
   today: string;
+  monthName: string;
+  /** The current month opens on today only; other months show everything. */
+  isCurrentMonth: boolean;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [member, setMember] = useState<string | null>(null);
   const [q, setQ] = useState("");
-
-  const totals = useMemo(() => {
-    const t = { income: 0, expense: 0, goal: 0 };
-    for (const x of txs) t[x.type] += x.amountCents;
-    return t;
-  }, [txs]);
+  const [wholeMonth, setWholeMonth] = useState(!isCurrentMonth);
+  // Searching always looks through the whole month.
+  const todayOnly = !wholeMonth && !q.trim();
 
   const visible = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -45,6 +49,7 @@ export function ActivityList({
     const subName = (id: string | null) => subcategories.find((s) => s.id === id)?.name.toLowerCase() ?? "";
     return txs.filter(
       (t) =>
+        (!todayOnly || t.date === today) &&
         (filter === "all" || t.type === filter) &&
         (!member || t.userId === member) &&
         (!needle ||
@@ -54,7 +59,7 @@ export function ActivityList({
           goalName(t.goalId).includes(needle) ||
           (t.amountCents / 100).toFixed(2).includes(needle)),
     );
-  }, [txs, filter, member, q, categories, subcategories, goals]);
+  }, [txs, filter, member, q, categories, subcategories, goals, todayOnly, today]);
 
   const groups = useMemo(() => {
     const map = new Map<string, Transaction[]>();
@@ -71,11 +76,7 @@ export function ActivityList({
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-3 gap-2">
-        <Stat label="In" cents={totals.income} cls="text-green-text" />
-        <Stat label="Out" cents={totals.expense} cls="text-ink" />
-        <Stat label="Set aside" cents={totals.goal} cls="text-save" />
-      </div>
+      <FlowBars txs={txs} categories={categories} goals={goals} monthName={monthName} />
 
       <div className="space-y-2">
         <label className="relative block">
@@ -123,8 +124,21 @@ export function ActivityList({
         </div>
       </div>
 
+      {isCurrentMonth && !q.trim() && (
+        <div className="flex items-center justify-between px-1">
+          <h2 className="text-[13px] font-semibold uppercase tracking-wide text-ink-3">{wholeMonth ? monthName : "Today"}</h2>
+          <button type="button" onClick={() => setWholeMonth((w) => !w)} className="rounded-lg px-2 py-1 text-sm font-medium text-green-text hover:bg-card-2">
+            {wholeMonth ? "Show only today" : "Show the month"}
+          </button>
+        </div>
+      )}
+
       {groups.length === 0 ? (
-        <Empty title={txs.length === 0 ? "Nothing logged this month" : "No matches"} body={txs.length === 0 ? "Tap + to add an expense, income, or a transfer to a goal." : "Try a different filter or search."} />
+        todayOnly && txs.length > 0 ? (
+          <Empty title="Nothing logged today" body="Tap + to add an entry, or show the month to see earlier days." />
+        ) : (
+          <Empty title={txs.length === 0 ? "Nothing logged this month" : "No matches"} body={txs.length === 0 ? "Tap + to add an expense, income, or a transfer to a goal." : "Try a different filter or search."} />
+        )
       ) : (
         <div className="space-y-4">
           {groups.map(([date, items]) => {
@@ -143,15 +157,6 @@ export function ActivityList({
           })}
         </div>
       )}
-    </div>
-  );
-}
-
-function Stat({ label, cents, cls }: { label: string; cents: number; cls: string }) {
-  return (
-    <div className="rounded-card bg-card px-3 py-2.5 shadow-card">
-      <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-3">{label}</p>
-      <Money cents={cents} whole className={`text-lg font-semibold ${cls}`} />
     </div>
   );
 }

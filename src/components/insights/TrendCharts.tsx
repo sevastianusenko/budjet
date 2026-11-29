@@ -260,7 +260,7 @@ export function sliceColors(slices: PieSlice[]): string[] {
   });
 }
 
-export function SpendingDonut({ slices, total }: { slices: PieSlice[]; total: number }) {
+export function SpendingDonut({ slices, total, label = "Spent" }: { slices: PieSlice[]; total: number; label?: string }) {
   const colors = sliceColors(slices);
   const data = slices.map((s, i) => ({ ...s, fill: colors[i] }));
   return (
@@ -271,7 +271,7 @@ export function SpendingDonut({ slices, total }: { slices: PieSlice[]; total: nu
             content={(p) => {
               const d = p.payload?.[0]?.payload as (typeof data)[number] | undefined;
               if (!p.active || !d) return null;
-              return <TooltipBox title={d.name} rows={[{ label: "Spent", value: fmtMoney(d.value, { whole: true }), color: d.fill }, { label: "Share", value: fmtPct(d.share) }]} />;
+              return <TooltipBox title={d.name} rows={[{ label, value: fmtMoney(d.value, { whole: true }), color: d.fill }, { label: "Share", value: fmtPct(d.share) }]} />;
             }}
           />
           <Pie data={data} dataKey="value" nameKey="name" innerRadius="62%" outerRadius="92%" paddingAngle={1.5} stroke="var(--card)" strokeWidth={2} isAnimationActive={false} startAngle={90} endAngle={-270}>
@@ -282,7 +282,7 @@ export function SpendingDonut({ slices, total }: { slices: PieSlice[]; total: nu
         </PieChart>
       </ResponsiveContainer>
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-3">Spent</span>
+        <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-3">{label}</span>
         <span className="display num text-xl font-semibold text-ink">{fmtMoney(total, { whole: true })}</span>
       </div>
     </div>
