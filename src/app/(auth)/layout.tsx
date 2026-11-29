@@ -4,7 +4,7 @@ import { Flame } from "lucide-react";
 
 export default async function AuthLayout({ children }: { children: React.ReactNode }) {
   const viewer = await getViewer();
-  if (viewer) redirect("/home");
+  if (viewer) redirect("/activity");
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 pb-10 pt-12">
       <div className="mb-8 flex items-center gap-2 text-green-text">

@@ -257,7 +257,7 @@ export function ImportScreen({
   return (
     <div className="space-y-5">
       <div className="flex items-center gap-1 pt-2">
-        <Link href="/home" aria-label="Back" className="-ml-2 flex h-10 w-10 items-center justify-center rounded-full text-ink-2 hover:bg-card-2">
+        <Link href="/activity" aria-label="Back" className="-ml-2 flex h-10 w-10 items-center justify-center rounded-full text-ink-2 hover:bg-card-2">
           <ChevronLeft size={24} />
         </Link>
         <h1 className="display text-2xl font-semibold tracking-tight">Import a receipt</h1>

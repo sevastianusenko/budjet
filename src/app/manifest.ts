@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Hearth — family budget",
     short_name: "Hearth",
     description: "A shared family budget: plan the month, log spending in three taps, and watch savings grow.",
-    start_url: "/home",
+    start_url: "/activity",
     scope: "/",
     display: "standalone",
     orientation: "portrait",

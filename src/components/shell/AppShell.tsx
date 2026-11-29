@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
-import { ChartNoAxesColumn, House, List, PiggyBank, Plus, Table2 } from "lucide-react";
+import { ChartNoAxesColumn, List, PiggyBank, Plus, Table2 } from "lucide-react";
 import { ToastProvider } from "@/components/ui/Toast";
 import { AddTransactionSheet, type EditableTx, type SheetDefaults } from "@/components/add/AddTransactionSheet";
 import type { Group } from "@/lib/calc";
@@ -58,7 +58,6 @@ const AddSheetContext = createContext<AddSheetApi>({ openNew: () => {}, openEdit
 export const useAddSheet = () => useContext(AddSheetContext);
 
 const TABS = [
-  { href: "/home", label: "Home", icon: House },
   { href: "/activity", label: "Activity", icon: List },
   { href: "/plan", label: "Plan", icon: Table2 },
   { href: "/goals", label: "Goals", icon: PiggyBank },

@@ -6,7 +6,7 @@ import { ActivityList } from "@/components/activity/ActivityList";
 import { groupItems } from "@/lib/items";
 import { UncategorizedBanner } from "@/components/home/UncategorizedBanner";
 import Link from "next/link";
-import { ReceiptText } from "lucide-react";
+import { ReceiptText, Settings } from "lucide-react";
 
 export const metadata = { title: "Activity" };
 
@@ -23,9 +23,14 @@ export default async function ActivityPage({ searchParams }: { searchParams: Sea
     <div className="space-y-4">
       <div className="flex items-center justify-between pt-2">
         <h1 className="display text-2xl font-semibold tracking-tight">Activity</h1>
-        <Link href="/receipts" className="flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-sm font-medium text-green-text hover:bg-card-2">
-          <ReceiptText size={16} /> Receipts
-        </Link>
+        <div className="flex items-center">
+          <Link href="/receipts" className="flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-sm font-medium text-green-text hover:bg-card-2">
+            <ReceiptText size={16} /> Receipts
+          </Link>
+          <Link href="/settings" aria-label="Settings" className="flex h-10 w-10 items-center justify-center rounded-full text-ink-2 hover:bg-card-2">
+            <Settings size={22} />
+          </Link>
+        </div>
       </div>
       <MonthSwitcher month={month} currentMonth={monthOf(viewer.today)} />
       <UncategorizedBanner count={unc.length} totalCents={unc.reduce((a, t) => a + t.amountCents, 0)} />

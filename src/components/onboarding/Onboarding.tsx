@@ -44,7 +44,7 @@ export function Onboarding({ name, householdName, inviteCode, done }: { name: st
           <p className="num mt-2 text-center text-3xl font-semibold tracking-[0.3em]">{inviteCode}</p>
           <p className="mt-2 text-center text-sm text-ink-2">They choose &quot;Join a household&quot; at sign-up and enter this code. You can always find it in Settings.</p>
         </div>
-        <Button size="lg" className="mt-8 w-full" onClick={() => router.push("/home")}>
+        <Button size="lg" className="mt-8 w-full" onClick={() => router.push("/activity")}>
           Open Hearth <ArrowRight size={18} />
         </Button>
       </Shell>

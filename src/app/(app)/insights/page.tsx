@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FileText } from "lucide-react";
+import { FileText, Settings } from "lucide-react";
 import { requireViewer } from "@/lib/auth";
 import { loadHousehold, resolveMonth, toCatLite, toGoalLite, toSubLite, toTxLite, type SearchParams } from "@/lib/queries";
 import { avgMonthlyNeeds, categoryMovers, emergencyMonths, goalBalanceSeries, goalProgress, monthSeries, summarizeMonth, titheGoalIds, type MonthPoint } from "@/lib/calc";
@@ -28,6 +28,14 @@ import {
   yearReview,
 } from "@/lib/trends";
 import { MonthSwitcher } from "@/components/shell/MonthSwitcher";
+import { buildInsights } from "@/lib/insights";
+import { MemberDot } from "@/components/ui/Bits";
+import { SafeToSpendCard } from "@/components/home/SafeToSpendCard";
+import { PulseStrip } from "@/components/home/PulseStrip";
+import { SplitBar } from "@/components/home/SplitBar";
+import { InsightCards } from "@/components/home/InsightCards";
+import { CategoryPulse } from "@/components/home/CategoryPulse";
+import { UpcomingBills } from "@/components/home/UpcomingBills";
 import { InsightsScreen } from "@/components/insights/InsightsScreen";
 import type { CompareRow, InsightsData } from "@/components/insights/types";
 
@@ -269,15 +277,42 @@ export default async function InsightsPage({ searchParams }: { searchParams: Sea
     business,
   };
 
+  // The "now" zone (what used to be the Home tab): this month at a glance, before the trends.
+  const members = data.members.map((m) => ({ id: m.id, name: m.name, color: m.color }));
+  const nowInsights = buildInsights({ summary, goals: progress, emergencyMonths: efMonths, catName: (id) => catMeta(id)?.name ?? "Uncategorized" }).slice(0, 3);
+
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between pt-2">
-        <h1 className="display text-2xl font-semibold tracking-tight">Insights</h1>
-        <Link href={`/report?period=month&key=${month}`} className="flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-sm font-medium text-green-text hover:bg-card-2">
-          <FileText size={16} /> Report
-        </Link>
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="flex shrink-0 -space-x-1.5">
+            {members.map((m) => (
+              <span key={m.id} className="rounded-full ring-2 ring-paper">
+                <MemberDot color={m.color} name={m.name} size="md" />
+              </span>
+            ))}
+          </div>
+          <h1 className="display truncate text-2xl font-semibold tracking-tight">{h.name}</h1>
+        </div>
+        <div className="flex shrink-0 items-center">
+          <Link href={`/report?period=month&key=${month}`} className="flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-sm font-medium text-green-text hover:bg-card-2">
+            <FileText size={16} /> Report
+          </Link>
+          <Link href="/settings" aria-label="Settings" className="flex h-10 w-10 items-center justify-center rounded-full text-ink-2 hover:bg-card-2">
+            <Settings size={22} />
+          </Link>
+        </div>
       </div>
       <MonthSwitcher month={month} currentMonth={currentMonth} />
+
+      <SafeToSpendCard summary={summary} />
+      <PulseStrip summary={summary} members={members} />
+      <SplitBar summary={summary} />
+      {nowInsights.length > 0 && <InsightCards insights={nowInsights} />}
+      <CategoryPulse details={details} month={month} marker={summary.status === "current" ? summary.dayOfMonth / summary.daysInMonth : null} today={viewer.today} />
+      <UpcomingBills bills={data.recurring} txs={data.txs} month={month} today={viewer.today} categories={data.categories} />
+
+      <h2 className="display px-1 pt-2 text-xl font-semibold tracking-tight">Insights</h2>
       <InsightsScreen d={d} />
     </div>
   );

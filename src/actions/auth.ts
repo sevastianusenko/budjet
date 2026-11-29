@@ -116,7 +116,7 @@ export async function joinHousehold(raw: unknown): Promise<ActionResult> {
     .returning();
 
   await createSession({ uid: user.id, hid: household.id });
-  redirect("/home");
+  redirect("/activity");
 }
 
 const signInSchema = z.object({ email, password: z.string().min(1, "Enter your password.") });
@@ -129,7 +129,7 @@ export async function signIn(raw: unknown): Promise<ActionResult> {
   const ok = user ? await verifyPassword(parsed.data.password, user.passwordHash) : false;
   if (!user || !ok) return { ok: false, error: "Email or password doesn't match." };
   await createSession({ uid: user.id, hid: user.householdId });
-  redirect("/home");
+  redirect("/activity");
 }
 
 export async function signOut(): Promise<void> {

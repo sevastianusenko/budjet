@@ -3,5 +3,5 @@ import { getViewer } from "@/lib/auth";
 
 export default async function RootPage() {
   const viewer = await getViewer();
-  redirect(viewer ? "/home" : "/login");
+  redirect(viewer ? "/activity" : "/login");
 }
